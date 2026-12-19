@@ -17,6 +17,10 @@
 !ios_cloud/*.ps1
 !ios_cloud/.well-known/
 !ios_cloud/.well-known/*
+!railway/
+!railway/*
+!railway/data/
+railway/data/
 
 # Generated locally or sensitive: keep out of the repository.
 ios_cloud/dist/
