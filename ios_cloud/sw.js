@@ -1,6 +1,6 @@
 /* Offline shell. Statement data is always network-first so the period
    never goes stale when the device is online. Bump CACHE on each release. */
-var CACHE = 'revo-statement-v7';
+var CACHE = 'revo-statement-v8';
 var DATA_URL = './data.json';
 var SHELL = [
   './', './index.html', './app.js', './manifest.json', './icon.svg',
@@ -31,7 +31,8 @@ self.addEventListener('fetch', function (e) {
 
   // Fresh data and access codes are mandatory online; cache is the offline fallback.
   var isData = url.pathname.indexOf('data.json') !== -1;
-  var isCodes = url.pathname.indexOf('codes.json') !== -1;
+  var isCodes = url.pathname.indexOf('codes.json') !== -1 ||
+                url.pathname.indexOf('api.json') !== -1;
   if (isData || isCodes) {
     var key = isData ? DATA_URL : req;
     e.respondWith(fetch(req).then(function (resp) {

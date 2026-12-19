@@ -489,6 +489,38 @@ function showUserList() {
   el('userList').innerHTML = html;
   el('userList').hidden = false;
 }
+/* ---- activation server (Railway): one code = one device ---- */
+var DEVICE = (function () {
+  try {
+    var d = localStorage.getItem('revo_device_v1');
+    if (d) return d;
+  } catch (e) {}
+  var id = (window.crypto && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : 'dev-' + Date.now() + '-' + Math.random().toString(16).slice(2, 10);
+  try { localStorage.setItem('revo_device_v1', id); } catch (e) {}
+  return id;
+})();
+var API_BASE = null;
+var API_READY = fetch('api.json?ts=' + Date.now(), { cache: 'no-store' })
+  .then(function (r) { return r.ok ? r.json() : {}; })
+  .then(function (d) { API_BASE = (d.base || '').replace(/\/+$/, ''); })
+  .catch(function () { API_BASE = ''; });
+
+function apiActivate(h, name) {
+  return fetch(API_BASE + '/api/activate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ h: h, device: DEVICE, name: name })
+  }).then(function (r) {
+    return r.json().then(function (j) { return { status: r.status, body: j }; });
+  });
+}
+function apiCheck(h) {
+  return fetch(API_BASE + '/api/check?h=' + h, { cache: 'no-store' })
+    .then(function (r) { return r.json(); });
+}
+
 function startLogin() {
   if (!USERS.length) { showSignup(); return; }
   var id = sessGet(), u = null;
@@ -547,9 +579,16 @@ function unlock() {
         if (CUR.code && c.h === CUR.code.h && (!c.exp || c.exp >= today)) ok = true;
       });
       if (!ok) { accessRevoked(); return; }
-      finishUnlock();
+      serverCheck();
     })
-    .catch(function () { finishUnlock(); }); // offline: SW serves the last known list
+    .catch(function () { serverCheck(); }); // codes.json unreachable: still check the server
+}
+function serverCheck() {
+  if (!API_BASE || !CUR.code) { finishUnlock(); return; } // not configured / legacy profile
+  apiCheck(CUR.code.h).then(function (j) {
+    if (j && j.active === false && j.reason !== 'unreachable') { accessRevoked(); return; }
+    finishUnlock();
+  }).catch(function () { finishUnlock(); }); // offline grace
 }
 function finishUnlock() {
   sessSet(CUR.id);
@@ -588,13 +627,26 @@ function submitName() {
           fail('Invalid or expired access code.');
           return;
         }
-        proceedSignup(n, hit);
+        activateOnServer(n, hit);
       });
     })
     .catch(function () {
       el('fNameGo').disabled = false;
       fail('Cannot verify the access code — check connection and try again.');
     });
+}
+function activateOnServer(n, hit) {
+  API_READY.then(function () {
+    if (!API_BASE) { proceedSignup(n, hit); return; } // server not configured yet
+    apiActivate(hit.h, n).then(function (r) {
+      if (r.status === 200 && r.body && r.body.ok) { proceedSignup(n, hit); return; }
+      el('fNameGo').disabled = false;
+      fail((r.body && r.body.error) ? r.body.error : 'Activation failed.');
+    }).catch(function () {
+      el('fNameGo').disabled = false;
+      fail('Activation server unreachable — try again.');
+    });
+  });
 }
 function proceedSignup(n, codeObj) {
   pendingName = n;
