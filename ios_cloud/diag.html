@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Диагностика приложения</title>
+<style>
+  body{margin:0;padding:20px;background:#0b0c10;color:#f2f3f7;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;font-size:14px}
+  h1{font-size:18px;margin:0 0 6px}
+  .c{background:#16181f;border:1px solid #252833;border-radius:14px;padding:14px;margin:10px 0}
+  .k{color:#8b8f9c;font-size:12px;text-transform:uppercase;letter-spacing:.6px}
+  .v{margin-top:4px;word-break:break-all}
+  .ok{color:#5ad19b}.bad{color:#f0736a}.warn{color:#ffd479}
+  button{margin:6px 6px 0 0;background:#7b8cff;color:#fff;border:0;border-radius:12px;padding:10px 16px;font-size:14px;font-weight:600}
+  a{color:#7b8cff}
+  pre{white-space:pre-wrap;margin:4px 0;font-size:13px}
+</style>
+</head>
+<body>
+<h1>Диагностика приложения</h1>
+<div class="c"><div class="k">Свежая версия на сервере (по сети)</div><div class="v" id="srv">проверяю…</div></div>
+<div class="c"><div class="k">Service Worker'ы на устройстве</div><div class="v" id="sw">—</div></div>
+<div class="c"><div class="k">Кэши на устройстве</div><div class="v" id="cc">—</div></div>
+<div class="c"><div class="k">Профиль в этом браузере</div><div class="v" id="pr">—</div></div>
+<div class="c">
+  <button id="fix">Снести SW и кэш</button>
+  <button id="go">Открыть приложение (launch)</button>
+  <button id="goRoot">Открыть приложение (основной путь)</button>
+  <p style="color:#8b8f9c;font-size:12px">После «Снести» нажмите «Открыть (launch)» и войдите по коду.</p>
+</div>
+<script>
+'use strict';
+function elx(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+
+// 1) what version does the SERVER serve right now (bypassing every cache)
+fetch('index.html?ts=' + Date.now(), {cache:'no-store'})
+  .then(function(r){ return r.text(); })
+  .then(function(t){
+    var m = t.match(/app\.js\?v=([^"&]+)/);
+    elx('srv').innerHTML = m ? ('<span class="ok">v' + esc(m[1]) + '</span> — это то, что должно открыться') : 'не удалось разобрать';
+  })
+  .catch(function(e){ elx('srv').innerHTML = '<span class="bad">ошибка: ' + esc(e.message) + '</span>'; });
+
+// 2) service workers
+if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+  navigator.serviceWorker.getRegistrations().then(function(rs){
+    if (!rs.length) { elx('sw').innerHTML = '<span class="ok">нет (чисто)</span>'; return; }
+    var h = '';
+    rs.forEach(function(r){
+      var a = r.active ? ('<span class="warn">активен: ' + esc((r.active.scriptURL||'') + ' @ ' + (r.scope||'')) + '</span>') : '<span class="ok">не активен</span>';
+      h += '<pre>' + a + '</pre>';
+    });
+    elx('sw').innerHTML = h;
+  }).catch(function(e){ elx('sw').textContent = 'ошибка: ' + e.message; });
+} else { elx('sw').textContent = 'serviceWorker не поддерживается'; }
+
+// 3) caches
+if (window.caches && caches.keys) {
+  caches.keys().then(function(keys){
+    elx('cc').innerHTML = keys.length ? '<pre>' + esc(keys.join('\n')) + '</pre>' : '<span class="ok">пусто</span>';
+  }).catch(function(e){ elx('cc').textContent = 'ошибка: ' + e.message; });
+} else { elx('cc').textContent = 'Cache API недоступен'; }
+
+// 4) profile
+try {
+  var u = JSON.parse(localStorage.getItem('revo_users_v1') || '[]');
+  var d = localStorage.getItem('revo_device_v1');
+  if (!u.length) {
+    elx('pr').innerHTML = 'профилей нет — приложение покажет регистрацию (имя + код)';
+  } else {
+    var h = '';
+    u.forEach(function(x){
+      h += '<pre>Имя: <b>' + esc(x.name || '?') + '</b> | код привязан: ' +
+        (x.code ? '<span class="ok">да</span>' : '<span class="warn">НЕТ (старый профиль)</span>') +
+        ' | токен: ' + (x.token ? '<span class="ok">есть</span>' : '<span class="warn">нет</span>') + '</pre>';
+    });
+    h += '<pre>Устройство привязано: ' + (d ? '<span class="ok">да</span>' : '<span class="warn">нет</span>') + '</pre>';
+    elx('pr').innerHTML = h;
+  }
+} catch(e){ elx('pr').textContent = 'ошибка: ' + e.message; }
+
+// 5) actions
+elx('fix').addEventListener('click', function(){
+  var step = Promise.resolve();
+  if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+    step = step.then(function(){
+      return navigator.serviceWorker.getRegistrations().then(function(rs){
+        return Promise.all(rs.map(function(r){ return r.unregister(); }));
+      });
+    });
+  }
+  if (window.caches && caches.keys) {
+    step = step.then(function(){
+      return caches.keys().then(function(keys){
+        return Promise.all(keys.map(function(k){ return caches.delete(k); }));
+      });
+    });
+  }
+  step.then(function(){ alert('Готово. Теперь нажмите «Открыть приложение (launch)».'); })
+      .catch(function(e){ alert('Ошибка: ' + e.message); });
+});
+elx('go').addEventListener('click', function(){ location.href = 'launch/?fresh=' + Date.now(); });
+elx('goRoot').addEventListener('click', function(){ location.href = './?fresh=' + Date.now(); });
+</script>
+</body>
+</html>
