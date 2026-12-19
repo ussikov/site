@@ -23,6 +23,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const TTL = 60 * 1000;
 
 let remoteCache = { at: 0, data: null };
+let statementCache = { at: 0, data: null };
 
 function todayIso() { return new Date().toISOString().slice(0, 10); }
 function loadDb() {

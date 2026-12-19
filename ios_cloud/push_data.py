@@ -36,8 +36,12 @@ def main():
     req = urllib.request.Request(
         base + '/api/admin/data', data=payload,
         headers={'Content-Type': 'application/json'}, method='POST')
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        body = json.loads(resp.read().decode('utf-8'))
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            body = json.loads(resp.read().decode('utf-8'))
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode('utf-8', 'replace')
+        raise SystemExit('push failed: HTTP %s %s' % (e.code, detail[:300]))
     print('pushed statement to %s -> %s' % (base, body))
 
 
