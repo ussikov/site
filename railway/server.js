@@ -112,7 +112,7 @@ async function check(h) {
   if (isRevoked(db, h)) return { active: false, reason: 'revoked' };
   let code;
   try { code = await findCode(db, h); }
-  catch (e) { return { active: false, reason: 'unreachable' }; }
+  catch (e) { return { active: false, reason: 'unreachable', detail: String((e && e.message) || e) }; }
   if (!code) return { active: false, reason: 'unknown' };
   if (code.exp && code.exp < todayIso()) return { active: false, reason: 'expired' };
   return { active: true, label: code.label };
