@@ -1,3 +1,4 @@
 {
-  "base": "https://site-production-433fa7f3.up.railway.app"
+  "base": "https://site-production-433fa7f3.up.railway.app",
+  "note": "activation API on Railway; one code = one device"
 }
