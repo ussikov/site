@@ -569,14 +569,14 @@ function accessRevoked() {
   setSub('Access revoked — ask the owner for a new code');
 }
 function unlock() {
-  el('nameErr').hidden = true;
+  if (!CUR.code) { showCodeEntry(); return; } // profile from the pre-code era: bind a code once
   fetch('codes.json?ts=' + Date.now(), { cache: 'no-store' })
     .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('http')); })
     .then(function (cj) {
       var today = new Date().toISOString().slice(0, 10);
-      var ok = !CUR.code; // legacy profiles created before codes are grandfathered
+      var ok = false;
       ((cj && cj.codes) || []).forEach(function (c) {
-        if (CUR.code && c.h === CUR.code.h && (!c.exp || c.exp >= today)) ok = true;
+        if (c.h === CUR.code.h && (!c.exp || c.exp >= today)) ok = true;
       });
       if (!ok) { accessRevoked(); return; }
       serverCheck();
@@ -589,6 +589,74 @@ function serverCheck() {
     if (j && j.active === false && j.reason !== 'unreachable') { accessRevoked(); return; }
     finishUnlock();
   }).catch(function () { finishUnlock(); }); // offline grace
+}
+
+/* ---- one-time migration: a profile created before the code system ---- */
+var MIGRATING = false;
+function showCodeEntry() {
+  MIGRATING = true;
+  el('loginAva').textContent = initialsOf(CUR.name);
+  el('loginName').textContent = CUR.name;
+  setSub('Enter your access code to load the statement');
+  el('dots').hidden = true;
+  el('pad').hidden = true;
+  el('userList').hidden = true;
+  el('loginLinks').hidden = false;
+  el('switchBtn').hidden = USERS.length < 2;
+  el('linkSep').hidden = USERS.length < 2;
+  el('pinErr').hidden = true;
+  el('nameErr').hidden = true;
+  el('nameForm').hidden = false;
+  el('fName').value = CUR.name;
+  el('fName').readOnly = true;
+  el('fCode').value = PRESET_CODE || '';
+  el('fCode').readOnly = !!PRESET_CODE;
+}
+function migrateCode() {
+  var code = (el('fCode').value || '').trim().toUpperCase().replace(/\s+/g, '');
+  function fail(m) { el('nameErr').textContent = m; el('nameErr').hidden = false; }
+  if (!code) { fail('Enter the access code issued by the account owner.'); return; }
+  el('nameErr').hidden = true;
+  el('fNameGo').disabled = true;
+  fetch('codes.json?ts=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (cj) {
+      return sha256Hex(code + ':revo-access').then(function (h) {
+        var today = new Date().toISOString().slice(0, 10);
+        var hit = null;
+        ((cj && cj.codes) || []).forEach(function (c) {
+          if (c.h === h && (!c.exp || c.exp >= today)) hit = c;
+        });
+        if (!hit) {
+          el('fNameGo').disabled = false;
+          fail('Invalid or expired access code.');
+          return;
+        }
+        API_READY.then(function () {
+          if (!API_BASE) { applyMigrated(hit, ''); return; }
+          apiActivate(hit.h, CUR.name).then(function (r) {
+            if (r.status === 200 && r.body && r.body.ok) { applyMigrated(hit, r.body.token || ''); return; }
+            el('fNameGo').disabled = false;
+            fail((r.body && r.body.error) ? r.body.error : 'Activation failed.');
+          }).catch(function () {
+            el('fNameGo').disabled = false;
+            fail('Activation server unreachable — try again.');
+          });
+        });
+      });
+    })
+    .catch(function () {
+      el('fNameGo').disabled = false;
+      fail('Cannot verify the access code — check connection and try again.');
+    });
+}
+function applyMigrated(hit, token) {
+  CUR.code = { h: hit.h, label: hit.label || '' };
+  CUR.token = token || '';
+  saveUsers();
+  MIGRATING = false;
+  el('fNameGo').disabled = false;
+  finishUnlock();
 }
 function finishUnlock() {
   sessSet(CUR.id);
@@ -605,20 +673,33 @@ function usable(d) {
     Array.isArray(d.transactions) && d.transactions.length > 0;
 }
 function loadStatement() {
+  var done = false;
+  var guard = setTimeout(function () {
+    if (done) return;
+    done = true;
+    console.warn('statement load timed out, using offline fallback');
+    DATA = localFallback(); render();
+  }, 15000);
+  var finish = function (d) {
+    if (done) return;
+    done = true; clearTimeout(guard);
+    DATA = d; render();
+  };
   var legacy = function () {
     fetch('data.json?ts=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (d) {
         if (!usable(d)) throw new Error('invalid statement payload');
-        DATA = d; render();
+        finish(d);
       })
       .catch(function () {
         console.warn('cloud data unavailable, using offline fallback');
-        DATA = localFallback(); render();
+        finish(localFallback());
       });
   };
   if (!API_BASE) { legacy(); return; }
   API_READY.then(function () {
+    if (done) return;
     if (!API_BASE) { legacy(); return; }
     var body = {
       h: (CUR.code && CUR.code.h) || '',
@@ -632,7 +713,7 @@ function loadStatement() {
     }).then(function (r) {
       return r.json().then(function (j) { return { status: r.status, body: j }; });
     }).then(function (res) {
-      if (res.status === 200 && usable(res.body)) { DATA = res.body; render(); return; }
+      if (res.status === 200 && usable(res.body)) { finish(res.body); return; }
       console.warn('statement API:', res.status, res.body);
       legacy();
     }).catch(legacy);
@@ -707,8 +788,15 @@ function proceedSignup(n, codeObj, token) {
   renderDots();
 }
 
-el('fNameGo').addEventListener('click', submitName);
-el('fName').addEventListener('keydown', function (e) { if (e.key === 'Enter') submitName(); });
+el('fNameGo').addEventListener('click', function () {
+  if (MIGRATING) { migrateCode(); return; }
+  submitName();
+});
+el('fName').addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter') return;
+  if (MIGRATING) { migrateCode(); return; }
+  submitName();
+});
 el('pad').addEventListener('click', function (e) {
   var b = e.target.closest('.key');
   if (!b || el('login').hidden || el('pad').hidden || pinMode === 'signup' || pinMode === 'pick') return;
