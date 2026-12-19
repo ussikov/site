@@ -128,6 +128,10 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
   background:var(--card);color:var(--txt);font-size:24px;font-weight:600;cursor:pointer;
   display:grid;place-items:center;padding:0}
 .key:active{background:#22252f}
+.nameform{margin-top:14px}
+.l-links{margin-top:18px;display:flex;gap:10px;justify-content:center;align-items:center;font-size:13px}
+.dotsep{color:var(--dim)}
+.upick{cursor:pointer}
 @media print{
   :root{--bg:#fff;--card:#fff;--line:#ddd;--txt:#111;--dim:#666;--pos:#087a4b;--neg:#b3261e}
   body{padding:0}
@@ -150,8 +154,8 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
   <section class="view on" id="view-home">
     <header>
       <div class="who">
-        <div class="ava">LA</div>
-        <div><div class="brand">LINURA ALIMOVA</div><div class="sub">Revolut · Personal</div></div>
+        <div class="ava" id="homeAva">?</div>
+        <div><div class="brand" id="homeName">—</div><div class="sub">Revolut · Personal</div></div>
       </div>
       <div class="sub" id="badge">—</div>
     </header>
@@ -264,8 +268,8 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
 
 <div class="login" id="login" hidden>
   <div class="login-in">
-    <div class="ava big">LA</div>
-    <div class="login-name">LINURA ALIMOVA</div>
+    <div class="ava big" id="loginAva">?</div>
+    <div class="login-name" id="loginName"></div>
     <div class="login-sub" id="loginSub">Enter passcode</div>
     <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
     <div class="err" id="pinErr" hidden>Wrong passcode, try again</div>
@@ -283,6 +287,17 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
       <button class="key" data-k="0">0</button>
       <button class="key" data-k="back">⌫</button>
     </div>
+    <div class="nameform" id="nameForm" hidden>
+      <input id="fName" class="toIn" placeholder="First Last (ФИО)" autocomplete="name">
+      <div class="danger" id="nameErr" hidden></div>
+      <button class="pill" id="fNameGo">Continue</button>
+    </div>
+    <div class="l-links" id="loginLinks" hidden>
+      <button class="link" id="switchBtn">Switch user</button>
+      <span class="dotsep" id="linkSep" hidden>·</span>
+      <button class="link" id="addUserBtn">Add user</button>
+    </div>
+    <div class="card" id="userList" hidden></div>
   </div>
 </div>
 

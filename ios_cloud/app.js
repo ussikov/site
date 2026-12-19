@@ -42,16 +42,27 @@ function avatar(t) {
   return '<div class="ico av" style="background:' + avColor(t.name || '?') + '">' + ch + '</div>';
 }
 
-/* ---- local transfer ledger: fake transfers, persisted, merged into statement ---- */
-var LEDGER_KEY = 'revo_ledger_v1';
-var LEDGER = (function () {
+/* ---- local transfer ledger: per user, persisted, merged into statement ---- */
+var LEDGER = [];
+function ledgerKey(id) { return 'revo_ledger_v1_' + id; }
+function loadLedger(id) {
   try {
-    var l = JSON.parse(localStorage.getItem(LEDGER_KEY));
-    return Array.isArray(l) ? l : [];
-  } catch (e) { return []; }
-})();
+    var l = JSON.parse(localStorage.getItem(ledgerKey(id)));
+    if (Array.isArray(l)) return l;
+  } catch (e) {}
+  try { // one-time migration from the old shared ledger
+    var old = JSON.parse(localStorage.getItem('revo_ledger_v1'));
+    if (Array.isArray(old) && old.length) {
+      try { localStorage.setItem(ledgerKey(id), JSON.stringify(old)); } catch (e) {}
+      try { localStorage.removeItem('revo_ledger_v1'); } catch (e) {}
+      return old;
+    }
+  } catch (e) {}
+  return [];
+}
 function saveLedger() {
-  try { localStorage.setItem(LEDGER_KEY, JSON.stringify(LEDGER)); } catch (e) {}
+  if (!CUR) return;
+  try { localStorage.setItem(ledgerKey(CUR.id), JSON.stringify(LEDGER)); } catch (e) {}
 }
 function todayIso() {
   return (DATA && DATA.period && DATA.period.to) || new Date().toISOString().slice(0, 10);
@@ -376,10 +387,22 @@ el('qaAdd').addEventListener('click', addForm);
 el('qaSend').addEventListener('click', sendForm);
 el('qaExch').addEventListener('click', exForm);
 
-/* ---- passcode lock (per device, like the Revolut app passcode) ---- */
-var PIN_KEY = 'revo_pin_v1';
-var pinBuf = '', pinMode = 'verify', pinFirst = '';
+/* ---- users & passcode: each user enters their own name on first entry ---- */
+var USERS_KEY = 'revo_users_v1', SES_KEY = 'revo_session_v1';
+var USERS = (function () {
+  try { var u = JSON.parse(localStorage.getItem(USERS_KEY)); return Array.isArray(u) ? u : []; }
+  catch (e) { return []; }
+})();
+function saveUsers() {
+  try { localStorage.setItem(USERS_KEY, JSON.stringify(USERS)); } catch (e) {}
+}
+var CUR = null;
+var pinBuf = '', pinMode = 'verify', pinFirst = '', pendingName = '';
 
+function initialsOf(name) {
+  var p = (name || '?').trim().split(/\s+/);
+  return ((p[0] ? p[0][0] : '?') + (p[1] ? p[1][0] : '')).toUpperCase();
+}
 function pinHash(s) {
   var salted = s + ':revo-statement';
   if (window.crypto && crypto.subtle && location.protocol === 'https:') {
@@ -394,12 +417,8 @@ function pinHash(s) {
   for (var i = 0; i < salted.length; i++) h = ((h << 5) + h + salted.charCodeAt(i)) >>> 0;
   return Promise.resolve('f' + h.toString(16));
 }
-function getPinStore() {
-  try { return JSON.parse(localStorage.getItem(PIN_KEY)); } catch (e) { return null; }
-}
-function setPinStore(o) {
-  try { localStorage.setItem(PIN_KEY, JSON.stringify(o)); } catch (e) {}
-}
+function sessGet() { try { return sessionStorage.getItem(SES_KEY); } catch (e) { return null; } }
+function sessSet(id) { try { sessionStorage.setItem(SES_KEY, id); } catch (e) {} }
 
 function renderDots() {
   var dots = el('dots').children;
@@ -407,55 +426,143 @@ function renderDots() {
 }
 function setSub(t) { el('loginSub').textContent = t; }
 
-function startLogin() {
-  pinMode = getPinStore() ? 'verify' : 'create';
-  pinBuf = ''; pinFirst = '';
-  el('pinErr').hidden = true;
-  setSub(pinMode === 'verify' ? 'Enter passcode' : 'Create passcode · 4 digits');
-  renderDots();
-  el('login').hidden = false;
+function updateHeader() {
+  el('homeAva').textContent = initialsOf(CUR.name);
+  el('homeName').textContent = CUR.name;
 }
-function lockApp() { startLogin(); }
+function showVerify(u) {
+  CUR = u;
+  el('loginAva').textContent = initialsOf(u.name);
+  el('loginName').textContent = u.name;
+  el('nameForm').hidden = true;
+  el('userList').hidden = true;
+  el('dots').hidden = false;
+  el('pad').hidden = false;
+  pinMode = 'verify'; pinBuf = '';
+  el('pinErr').hidden = true;
+  setSub('Enter passcode');
+  renderDots();
+  el('loginLinks').hidden = false;
+  el('switchBtn').hidden = USERS.length < 2;
+  el('linkSep').hidden = USERS.length < 2;
+}
+function showSignup() {
+  CUR = null;
+  pinMode = 'signup';
+  el('loginAva').textContent = '＋';
+  el('loginName').textContent = 'New user';
+  setSub('Create your profile');
+  el('dots').hidden = true;
+  el('pad').hidden = true;
+  el('userList').hidden = true;
+  el('loginLinks').hidden = true;
+  el('pinErr').hidden = true;
+  el('nameErr').hidden = true;
+  el('nameForm').hidden = false;
+}
+function showUserList() {
+  pinMode = 'pick';
+  el('loginAva').textContent = '👤';
+  el('loginName').textContent = 'Choose profile';
+  setSub('Saved users on this device');
+  el('dots').hidden = true;
+  el('pad').hidden = true;
+  el('nameForm').hidden = true;
+  el('loginLinks').hidden = true;
+  var html = '';
+  USERS.forEach(function (u) {
+    html += '<div class="row upick" data-id="' + u.id + '">' +
+      '<div class="ico av" style="background:' + avColor(u.name) + '">' +
+      initialsOf(u.name).charAt(0) + '</div>' +
+      '<div class="nm"><b>' + u.name + '</b><span>Tap to sign in</span></div>' +
+      '<div class="chev">›</div></div>';
+  });
+  html += '<button class="pill" id="addUser2">Add user</button>';
+  el('userList').innerHTML = html;
+  el('userList').hidden = false;
+}
+function startLogin() {
+  if (!USERS.length) { showSignup(); return; }
+  var id = sessGet(), u = null;
+  USERS.forEach(function (x) { if (x.id === id) u = x; });
+  showVerify(u || USERS[0]);
+}
+function lockApp() { if (CUR) showVerify(CUR); else startLogin(); }
 
 function checkPin() {
-  if (pinMode === 'create') {
+  if (pinMode === 'createPin') {
     pinFirst = pinBuf;
-    pinMode = 'confirm';
+    pinMode = 'confirmPin';
     pinBuf = '';
     el('pinErr').hidden = true;
     setSub('Confirm passcode');
     renderDots();
-  } else if (pinMode === 'confirm') {
+  } else if (pinMode === 'confirmPin') {
     if (pinBuf === pinFirst) {
-      pinHash(pinBuf).then(function (h) { setPinStore({ hash: h }); unlock(); });
+      pinHash(pinBuf).then(function (h) {
+        CUR.hash = h;
+        USERS.push(CUR); saveUsers();
+        unlock();
+      });
     } else {
-      pinMode = 'create'; pinBuf = ''; pinFirst = '';
+      pinMode = 'createPin'; pinBuf = ''; pinFirst = '';
       setSub('Passcodes differ — create again');
       renderDots();
     }
-  } else {
-    var st = getPinStore();
+  } else if (pinMode === 'verify') {
+    var st = CUR;
     pinHash(pinBuf).then(function (h) {
-      if (st && h === st.hash) { unlock(); }
-      else {
-        pinBuf = '';
-        el('pinErr').hidden = false;
-        renderDots();
-      }
+      if (h === st.hash) { unlock(); }
+      else { pinBuf = ''; el('pinErr').hidden = false; renderDots(); }
     });
   }
 }
-function unlock() { el('login').hidden = true; }
+function unlock() {
+  sessSet(CUR.id);
+  LEDGER = loadLedger(CUR.id);
+  updateHeader();
+  el('login').hidden = true;
+  if (DATA) render();
+}
+function submitName() {
+  var n = (el('fName').value || '').trim().replace(/\s+/g, ' ');
+  if (n.length < 3 || n.split(' ').length < 2) {
+    el('nameErr').textContent = 'Enter your full name — First and Last.';
+    el('nameErr').hidden = false;
+    return;
+  }
+  pendingName = n;
+  CUR = { id: 'u' + Date.now(), name: n, hash: null };
+  el('loginAva').textContent = initialsOf(n);
+  el('loginName').textContent = n;
+  el('nameForm').hidden = true;
+  el('nameErr').hidden = true;
+  el('dots').hidden = false;
+  el('pad').hidden = false;
+  pinMode = 'createPin'; pinBuf = '';
+  setSub('Create passcode · 4 digits');
+  renderDots();
+}
 
+el('fNameGo').addEventListener('click', submitName);
+el('fName').addEventListener('keydown', function (e) { if (e.key === 'Enter') submitName(); });
 el('pad').addEventListener('click', function (e) {
   var b = e.target.closest('.key');
-  if (!b || el('login').hidden) return;
+  if (!b || el('login').hidden || el('pad').hidden || pinMode === 'signup' || pinMode === 'pick') return;
   var k = b.dataset.k;
   if (k === 'back') { pinBuf = pinBuf.slice(0, -1); renderDots(); return; }
   if (pinBuf.length >= 4) return;
   pinBuf += k;
   renderDots();
   if (pinBuf.length === 4) setTimeout(checkPin, 160);
+});
+el('switchBtn').addEventListener('click', showUserList);
+el('addUserBtn').addEventListener('click', showSignup);
+el('userList').addEventListener('click', function (e) {
+  if (e.target.closest('#addUser2')) { showSignup(); return; }
+  var r = e.target.closest('.upick');
+  if (!r) return;
+  USERS.forEach(function (u) { if (u.id === r.dataset.id) showVerify(u); });
 });
 el('lockRow').addEventListener('click', function () { show('more'); lockApp(); });
 
