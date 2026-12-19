@@ -41,8 +41,17 @@ function fetchJson(url, cb) {
   https.get(url, res => {
     let s = '';
     res.on('data', d => s += d);
-    res.on('end', () => { try { cb(null, JSON.parse(s)); } catch (e) { cb(e); } });
-  }).on('error', cb);
+    res.on('end', () => {
+      if (res.statusCode !== 200) {
+        console.error('fetchJson http', res.statusCode, url, s.slice(0, 200));
+        return cb(new Error('http ' + res.statusCode));
+      }
+      try { cb(null, JSON.parse(s)); } catch (e) {
+        console.error('fetchJson parse failed:', e.message, s.slice(0, 200));
+        cb(e);
+      }
+    });
+  }).on('error', e => { console.error('fetchJson error:', url, e.message); cb(e); });
 }
 function remoteCodes() {
   return new Promise((resolve, reject) => {
