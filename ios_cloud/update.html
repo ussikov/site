@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Обновление приложения</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+    background:#0b0c10;color:#f2f3f7;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
+  .box{max-width:430px;padding:28px;text-align:center}
+  h1{font-size:20px;margin:0 0 10px}
+  p{color:#8b8f9c;font-size:14px;line-height:1.5;margin:8px 0}
+  .st{color:#5ad19b;font-size:14px;margin-top:14px;min-height:22px}
+  a{color:#7b8cff}
+  button{margin-top:14px;background:#7b8cff;color:#fff;border:0;border-radius:14px;
+    padding:12px 22px;font-size:15px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>Обновление приложения</h1>
+  <p>Сейчас удалим старую копию приложения с этого устройства и откроем свежую версию.<br>Ваши данные и код доступа сохранятся.</p>
+  <div class="st" id="st">Подготовка…</div>
+  <button id="go">Обновить сейчас</button>
+  <p>Если страница не обновилась сама — <a id="manual" href="./?fresh=1">откройте приложение по этой ссылке</a>.</p>
+</div>
+<script>
+'use strict';
+var st = document.getElementById('st');
+function say(t) { st.textContent = t; }
+function done() {
+  say('Готово! Открываю обновлённую версию…');
+  setTimeout(function () { location.replace('./?fresh=' + Date.now()); }, 700);
+}
+function cleanup() {
+  say('Удаляю старые копии…');
+  var step = Promise.resolve();
+  if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+    step = step.then(function () {
+      return navigator.serviceWorker.getRegistrations().then(function (rs) {
+        return Promise.all(rs.map(function (r) { return r.unregister(); }));
+      });
+    });
+  }
+  if (window.caches && caches.keys) {
+    step = step.then(function () {
+      return caches.keys().then(function (keys) {
+        return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+      });
+    });
+  }
+  step.then(done).catch(done);
+}
+document.getElementById('go').addEventListener('click', cleanup);
+window.addEventListener('load', function () { setTimeout(cleanup, 400); });
+setTimeout(function () {
+  if (location.pathname.toLowerCase().indexOf('update.html') !== -1) {
+    location.replace('./?fresh=' + Date.now());
+  }
+}, 8000);
+</script>
+</body>
+</html>

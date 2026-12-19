@@ -828,6 +828,8 @@ try {
 } catch (e) {}
 var verEl = el('appVer');
 if (verEl) verEl.textContent = APP_VERSION;
+var lvEl = el('loginVer');
+if (lvEl) lvEl.textContent = 'Версия ' + APP_VERSION;
 
 // Service workers need HTTPS (or localhost); skip noisy failures on plain LAN HTTP.
 var secure = location.protocol === 'https:' || location.hostname === 'localhost' ||
