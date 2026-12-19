@@ -22,13 +22,16 @@
   <p>Сейчас удалим старую копию приложения с этого устройства и откроем свежую версию.<br>Ваши данные и код доступа сохранятся.</p>
   <div class="st" id="st">Подготовка…</div>
   <button id="go">Обновить сейчас</button>
-  <p>Если страница не обновилась сама — <a id="manual" href="launch/?fresh=1">откройте приложение по этой ссылке</a>.</p>
+  <p>Если страница не обновилась сама — <a id="manual" href="#">откройте приложение по этой ссылке</a>.</p>
 </div>
 <script>
 'use strict';
 var st = document.getElementById('st');
+var RAIL = 'https://site-production-433fa7f3.up.railway.app';
+var ON_GITHUB = location.hostname.indexOf('github.io') !== -1;
+function appUrl() { return ON_GITHUB ? (RAIL + '/?fresh=' + Date.now()) : ('./?fresh=' + Date.now()); }
 function say(t) { st.textContent = t; }
-function goFresh() { location.replace('launch/?fresh=' + Date.now()); }
+function goFresh() { location.replace(appUrl()); }
 
 function cleanup() {
   say('Удаляю старые копии…');
@@ -85,6 +88,7 @@ function run() {
 }
 
 document.getElementById('go').addEventListener('click', run);
+document.getElementById('manual').href = appUrl();
 window.addEventListener('load', function () { setTimeout(run, 400); });
 // safety: if we are still on this page after 20 s, force the jump
 setTimeout(function () {

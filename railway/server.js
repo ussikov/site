@@ -172,6 +172,37 @@ const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://localhost');
   const p = u.pathname;
 
+  /* ---- static PWA (the app itself lives on this origin too) ---- */
+  const STATIC_ROOT = path.join(__dirname, '..', 'ios_cloud');
+  const STATIC_FILES = {
+    '/': ['index.html', 'text/html; charset=utf-8', 'no-store'],
+    '/index.html': ['index.html', 'text/html; charset=utf-8', 'no-store'],
+    '/app.js': ['app.js', 'application/javascript; charset=utf-8', 'no-store'],
+    '/sw.js': ['sw.js', 'application/javascript; charset=utf-8', 'no-cache'],
+    '/manifest.json': ['manifest.json', 'application/json', 'no-store'],
+    '/codes.json': ['codes.json', 'application/json', 'no-store'],
+    '/api.json': ['api.json', 'application/json', 'no-store'],
+    '/update.html': ['update.html', 'text/html; charset=utf-8', 'no-store'],
+    '/diag.html': ['diag.html', 'text/html; charset=utf-8', 'no-store'],
+    '/icon.svg': ['icon.svg', 'image/svg+xml', 'public, max-age=604800'],
+    '/icon-180.png': ['icon-180.png', 'image/png', 'public, max-age=604800'],
+    '/icon-192.png': ['icon-192.png', 'image/png', 'public, max-age=604800'],
+    '/icon-512.png': ['icon-512.png', 'image/png', 'public, max-age=604800'],
+    '/icon-maskable-512.png': ['icon-maskable-512.png', 'image/png', 'public, max-age=604800']
+  };
+  if (req.method === 'GET' && STATIC_FILES[p]) {
+    const f = STATIC_FILES[p];
+    try {
+      const body = fs.readFileSync(path.join(STATIC_ROOT, f[0]));
+      res.writeHead(200, {
+        'Content-Type': f[1],
+        'Cache-Control': f[2],
+        'Access-Control-Allow-Origin': '*'
+      });
+      return res.end(body);
+    } catch (e) { /* file missing on this deploy → fall through to 404 */ }
+  }
+
   if (p === '/api/health') {
     return send(res, 200, { ok: true, now: new Date().toISOString() });
   }
