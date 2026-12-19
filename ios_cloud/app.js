@@ -832,9 +832,12 @@ var lvEl = el('loginVer');
 if (lvEl) lvEl.textContent = 'Версия ' + APP_VERSION;
 
 // Service workers need HTTPS (or localhost); skip noisy failures on plain LAN HTTP.
+// On the /launch/ clean path we run with NO service worker at all, so every
+// visit is served straight from the network (used to rescue stuck clients).
 var secure = location.protocol === 'https:' || location.hostname === 'localhost' ||
              location.hostname === '127.0.0.1';
-if (secure && 'serviceWorker' in navigator) {
+var onLaunchPath = location.pathname.indexOf('/launch/') !== -1;
+if (secure && !onLaunchPath && 'serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('sw.js').catch(function () {});
     // When a new service worker takes over (we ship skipWaiting+claim),

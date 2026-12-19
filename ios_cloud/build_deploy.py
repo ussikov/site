@@ -126,6 +126,21 @@ def build():
     (DIST / '.nojekyll').write_text('', encoding='utf-8')
     (DIST / 'DEPLOY_NOTES.txt').write_text(NOTES, encoding='utf-8')
 
+    # "Clean path" copy: /launch/ — a URL that no stale service worker has in
+    # its cache. Clients stuck on an old SW get a guaranteed-fresh app here.
+    launch = DIST / 'launch'
+    launch.mkdir()
+    for name in ASSETS:
+        target = launch / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / name, target)
+    (launch / '.nojekyll').write_text('', encoding='utf-8')
+    (launch / 'LAUNCH_NOTES.txt').write_text(
+        'Always-fresh copy of the app served from its own path; the main\n'
+        'service worker never cached this location, so every request here\n'
+        'bypasses any stale cache. update.html redirects stuck clients here.\n',
+        encoding='utf-8')
+
     files = sorted(p for p in DIST.rglob('*') if p.is_file())
     lines = ['# sha256 of deployment bundle, built %s' % date.today().isoformat()]
     for path in files:

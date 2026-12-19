@@ -22,13 +22,13 @@
   <p>Сейчас удалим старую копию приложения с этого устройства и откроем свежую версию.<br>Ваши данные и код доступа сохранятся.</p>
   <div class="st" id="st">Подготовка…</div>
   <button id="go">Обновить сейчас</button>
-  <p>Если страница не обновилась сама — <a id="manual" href="./?fresh=1">откройте приложение по этой ссылке</a>.</p>
+  <p>Если страница не обновилась сама — <a id="manual" href="launch/?fresh=1">откройте приложение по этой ссылке</a>.</p>
 </div>
 <script>
 'use strict';
 var st = document.getElementById('st');
 function say(t) { st.textContent = t; }
-function goFresh() { location.replace('./?fresh=' + Date.now()); }
+function goFresh() { location.replace('launch/?fresh=' + Date.now()); }
 
 function cleanup() {
   say('Удаляю старые копии…');
