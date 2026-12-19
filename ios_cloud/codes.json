@@ -25,6 +25,31 @@
       "h": "e8fb93bb318527b3a42cc8c29448f698c0ed3ef14e594d482f6c39af15c191cd",
       "label": "client-batch-1",
       "exp": "2027-12-31"
+    },
+    {
+      "h": "1de4f8d3dbca984c08bda61970c08d0c3b48d75eb5449fe76af61f3db55f3816",
+      "label": "client-batch-2",
+      "exp": "2027-12-31"
+    },
+    {
+      "h": "b80bb85ca9308479c5748239740f6bf45e6e89602eca40eabed235c5e88ef0d4",
+      "label": "client-batch-2",
+      "exp": "2027-12-31"
+    },
+    {
+      "h": "f0244811a04a917cca303b1743e317273342fed486cfbd31ae143cdb592a2500",
+      "label": "client-batch-2",
+      "exp": "2027-12-31"
+    },
+    {
+      "h": "b193f98163dc576c6b018ab9021216dc0f781182d9b2b9e56f070d6fb6636641",
+      "label": "client-batch-2",
+      "exp": "2027-12-31"
+    },
+    {
+      "h": "6d4911844e8efbb4d8707117919894c8c72bb55c5751289858eaf8b7b6d23aa2",
+      "label": "client-batch-2",
+      "exp": "2027-12-31"
     }
   ]
 }

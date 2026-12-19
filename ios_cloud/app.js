@@ -446,6 +446,11 @@ function showVerify(u) {
   el('switchBtn').hidden = USERS.length < 2;
   el('linkSep').hidden = USERS.length < 2;
 }
+var PRESET_CODE = (function () {
+  var m = (location.hash || '').match(/k=([A-Za-z0-9-]+)/) ||
+          (location.search || '').match(/k=([A-Za-z0-9-]+)/);
+  return m ? m[1].toUpperCase() : null;
+})();
 function showSignup() {
   CUR = null;
   pinMode = 'signup';
@@ -459,6 +464,9 @@ function showSignup() {
   el('pinErr').hidden = true;
   el('nameErr').hidden = true;
   el('nameForm').hidden = false;
+  el('fName').value = '';
+  if (PRESET_CODE) { el('fCode').value = PRESET_CODE; el('fCode').readOnly = true; }
+  else { el('fCode').value = ''; el('fCode').readOnly = false; }
 }
 function showUserList() {
   pinMode = 'pick';
@@ -517,7 +525,33 @@ function checkPin() {
     });
   }
 }
+function accessRevoked() {
+  pinMode = 'revoked';
+  el('dots').hidden = true;
+  el('pad').hidden = true;
+  el('nameForm').hidden = true;
+  el('userList').hidden = true;
+  el('loginLinks').hidden = false;
+  el('switchBtn').hidden = USERS.length < 2;
+  el('linkSep').hidden = USERS.length < 2;
+  setSub('Access revoked — ask the owner for a new code');
+}
 function unlock() {
+  el('nameErr').hidden = true;
+  fetch('codes.json?ts=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('http')); })
+    .then(function (cj) {
+      var today = new Date().toISOString().slice(0, 10);
+      var ok = !CUR.code; // legacy profiles created before codes are grandfathered
+      ((cj && cj.codes) || []).forEach(function (c) {
+        if (CUR.code && c.h === CUR.code.h && (!c.exp || c.exp >= today)) ok = true;
+      });
+      if (!ok) { accessRevoked(); return; }
+      finishUnlock();
+    })
+    .catch(function () { finishUnlock(); }); // offline: SW serves the last known list
+}
+function finishUnlock() {
   sessSet(CUR.id);
   LEDGER = loadLedger(CUR.id);
   updateHeader();
