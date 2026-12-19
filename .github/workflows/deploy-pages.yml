@@ -42,7 +42,6 @@ jobs:
       - name: Build dist bundle
         run: python ios_cloud/build_deploy.py
       - name: Push fresh statement to the access API (Railway)
-        if: ${{ secrets.RAILWAY_ADMIN_TOKEN != '' }}
         env:
           RAILWAY_ADMIN_TOKEN: ${{ secrets.RAILWAY_ADMIN_TOKEN }}
         run: python ios_cloud/push_data.py

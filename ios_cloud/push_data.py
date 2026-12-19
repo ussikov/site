@@ -18,7 +18,8 @@ SRC = ROOT / 'data.json'
 def main():
     token = os.environ.get('RAILWAY_ADMIN_TOKEN', '').strip()
     if not token:
-        raise SystemExit('RAILWAY_ADMIN_TOKEN is not set; skipping push')
+        print('RAILWAY_ADMIN_TOKEN is not set; skipping push (statement stays on Railway as-is)')
+        return
     base = ''
     try:
         api = json.loads((ROOT / 'api.json').read_text(encoding='utf-8'))
