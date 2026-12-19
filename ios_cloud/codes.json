@@ -1,0 +1,30 @@
+{
+  "v": 1,
+  "codes": [
+    {
+      "h": "11e0d319d8b1a9874c0a055dcbdd5289e36acea7354821310932ad6ad3a92268",
+      "label": "client-batch-1",
+      "exp": "2027-12-31"
+    },
+    {
+      "h": "98bbc282d49f3270b949c77d6772d2616e76ea3525a1daa9f8f239ef10dd73af",
+      "label": "client-batch-1",
+      "exp": "2027-12-31"
+    },
+    {
+      "h": "ae44756b8a6c543914844fd393bc5bb517d960c10db12e881e8c28081659a727",
+      "label": "client-batch-1",
+      "exp": "2027-12-31"
+    },
+    {
+      "h": "a4dd6b6d68d0695359e67abf9420e586bbebf639322a3e3633bd429f03cafdb9",
+      "label": "client-batch-1",
+      "exp": "2027-12-31"
+    },
+    {
+      "h": "e8fb93bb318527b3a42cc8c29448f698c0ed3ef14e594d482f6c39af15c191cd",
+      "label": "client-batch-1",
+      "exp": "2027-12-31"
+    }
+  ]
+}

@@ -403,20 +403,20 @@ function initialsOf(name) {
   var p = (name || '?').trim().split(/\s+/);
   return ((p[0] ? p[0][0] : '?') + (p[1] ? p[1][0] : '')).toUpperCase();
 }
-function pinHash(s) {
-  var salted = s + ':revo-statement';
+function sha256Hex(s) {
   if (window.crypto && crypto.subtle && location.protocol === 'https:') {
     return crypto.subtle.digest('SHA-256',
-      new TextEncoder().encode(salted)).then(function (b) {
+      new TextEncoder().encode(s)).then(function (b) {
       return Array.prototype.map.call(new Uint8Array(b), function (x) {
         return ('0' + x.toString(16)).slice(-2);
       }).join('');
     });
   }
   var h = 5381; // plain-HTTP fallback (LAN demo only)
-  for (var i = 0; i < salted.length; i++) h = ((h << 5) + h + salted.charCodeAt(i)) >>> 0;
+  for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
   return Promise.resolve('f' + h.toString(16));
 }
+function pinHash(s) { return sha256Hex(s + ':revo-statement'); }
 function sessGet() { try { return sessionStorage.getItem(SES_KEY); } catch (e) { return null; } }
 function sessSet(id) { try { sessionStorage.setItem(SES_KEY, id); } catch (e) {} }
 
@@ -526,13 +526,46 @@ function unlock() {
 }
 function submitName() {
   var n = (el('fName').value || '').trim().replace(/\s+/g, ' ');
+  var code = (el('fCode').value || '').trim().toUpperCase().replace(/\s+/g, '');
+  function fail(m) { el('nameErr').textContent = m; el('nameErr').hidden = false; }
   if (n.length < 3 || n.split(' ').length < 2) {
-    el('nameErr').textContent = 'Enter your full name — First and Last.';
-    el('nameErr').hidden = false;
+    fail('Enter your full name — First and Last.');
     return;
   }
+  if (!code) {
+    fail('Enter the access code issued by the account owner.');
+    return;
+  }
+  el('nameErr').hidden = true;
+  el('fNameGo').disabled = true;
+  fetch('codes.json?ts=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (cj) {
+      return sha256Hex(code + ':revo-access').then(function (h) {
+        var today = new Date().toISOString().slice(0, 10);
+        var hit = null;
+        ((cj && cj.codes) || []).forEach(function (c) {
+          if (c.h !== h) return;
+          if (c.exp && c.exp < today) return;
+          hit = c;
+        });
+        if (!hit) {
+          el('fNameGo').disabled = false;
+          fail('Invalid or expired access code.');
+          return;
+        }
+        proceedSignup(n, hit);
+      });
+    })
+    .catch(function () {
+      el('fNameGo').disabled = false;
+      fail('Cannot verify the access code — check connection and try again.');
+    });
+}
+function proceedSignup(n, codeObj) {
   pendingName = n;
-  CUR = { id: 'u' + Date.now(), name: n, hash: null };
+  CUR = { id: 'u' + Date.now(), name: n, hash: null,
+          code: { h: codeObj.h, label: codeObj.label || '' } };
   el('loginAva').textContent = initialsOf(n);
   el('loginName').textContent = n;
   el('nameForm').hidden = true;

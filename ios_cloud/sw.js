@@ -1,6 +1,6 @@
 /* Offline shell. Statement data is always network-first so the period
    never goes stale when the device is online. Bump CACHE on each release. */
-var CACHE = 'revo-statement-v5';
+var CACHE = 'revo-statement-v6';
 var DATA_URL = './data.json';
 var SHELL = [
   './', './index.html', './app.js', './manifest.json', './icon.svg',
@@ -29,18 +29,21 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Fresh data is mandatory online; cached data is the offline fallback.
-  if (url.pathname.indexOf('data.json') !== -1) {
+  // Fresh data and access codes are mandatory online; cache is the offline fallback.
+  var isData = url.pathname.indexOf('data.json') !== -1;
+  var isCodes = url.pathname.indexOf('codes.json') !== -1;
+  if (isData || isCodes) {
+    var key = isData ? DATA_URL : req;
     e.respondWith(fetch(req).then(function (resp) {
       if (resp.ok) {
         var copy = resp.clone();
         caches.open(CACHE).then(function (c) {
-          return putSilently(c, DATA_URL, copy);
+          return putSilently(c, key, copy);
         }).catch(function () {});
       }
       return resp;
     }).catch(function () {
-      return caches.match(DATA_URL).then(function (cached) {
+      return caches.match(key).then(function (cached) {
         return cached || new Response(JSON.stringify({ error: 'offline' }), {
           status: 503, headers: { 'Content-Type': 'application/json' }
         });

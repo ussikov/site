@@ -18,7 +18,7 @@ DIST = ROOT / 'dist'
 ASSETS = [
     'index.html', 'app.js', 'sw.js', 'manifest.json', 'icon.svg',
     'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
-    'data.json',
+    'data.json', 'codes.json',
     '.well-known/apple-app-site-association',
     '.well-known/assetlinks.json',
 ]
@@ -93,7 +93,7 @@ def check_sources():
     missing = [name for name in ASSETS if not (ROOT / name).is_file()]
     if missing:
         raise SystemExit('FAIL: missing assets: %s' % ', '.join(missing))
-    for name in ('manifest.json', 'data.json',
+    for name in ('manifest.json', 'data.json', 'codes.json',
                  '.well-known/apple-app-site-association',
                  '.well-known/assetlinks.json'):
         try:
