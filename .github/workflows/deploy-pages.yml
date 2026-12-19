@@ -1,0 +1,69 @@
+name: Deploy PWA to GitHub Pages
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - '.github/workflows/deploy-pages.yml'
+      - 'ios_cloud/**'
+  schedule:
+    # Regenerate data.json daily so the statement always ends today (UTC).
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check client scripts
+        run: |
+          node --check ios_cloud/app.js
+          node --check ios_cloud/sw.js
+      - name: Generate icons and fresh statement data
+        run: |
+          python ios_cloud/make_icons.py
+          python ios_cloud/gen_data.py
+          python ios_cloud/validate_data.py
+      - name: Build dist bundle
+        run: python ios_cloud/build_deploy.py
+      - name: Verify bundle
+        run: |
+          test -f ios_cloud/dist/.nojekyll
+          test -f ios_cloud/dist/data.json
+          test -f ios_cloud/dist/.well-known/apple-app-site-association
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ios_cloud/dist
+      - name: Summarize bundle
+        run: |
+          echo "Files: $(find ios_cloud/dist -type f | wc -l)" >> "$GITHUB_STEP_SUMMARY"
+          grep -m1 '"generatedOn"' ios_cloud/dist/data.json >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

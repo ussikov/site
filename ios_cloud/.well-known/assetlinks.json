@@ -1,0 +1,12 @@
+[
+  {
+    "relation": [ "delegate_permission/common.handle_all_urls" ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.example.bank",
+      "sha256_cert_fingerprints": [
+        "5B:64:8C:32:45:91:3E:73:C7:AE:70:96:B1:79:6A:B4:CC:C8:D7:A3:D4:96:60:D2:13:A0:9F:63:75:80:05:98"
+      ]
+    }
+  }
+]

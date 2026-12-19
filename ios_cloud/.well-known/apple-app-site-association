@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "TEAMID.com.example.bank",
+        "paths": [ "/index.html", "/statement", "/statement/*", "/data.json" ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": [ "TEAMID.com.example.bank" ]
+  }
+}

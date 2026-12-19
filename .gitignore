@@ -1,0 +1,28 @@
+# Allowlist: publish only the PWA sources and its Pages workflow.
+# APKs, keystore, decompiled libs, reports and blutter sources must never be committed.
+*
+!.gitignore
+!README.md
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml
+!ios_cloud/
+!ios_cloud/*.py
+!ios_cloud/*.js
+!ios_cloud/*.html
+!ios_cloud/*.json
+!ios_cloud/*.svg
+!ios_cloud/*.png
+!ios_cloud/*.md
+!ios_cloud/*.ps1
+!ios_cloud/.well-known/
+!ios_cloud/.well-known/*
+
+# Generated locally or sensitive: keep out of the repository.
+ios_cloud/dist/
+ios_cloud/__pycache__/
+ios_cloud/data.*.json.bak
+ios_cloud/LINK.txt
+ios_cloud/preview.png
+ios_cloud/screenshot.log
+/setup_github.ps1
