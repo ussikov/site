@@ -18,7 +18,7 @@ DIST = ROOT / 'dist'
 ASSETS = [
     'index.html', 'app.js', 'sw.js', 'manifest.json', 'icon.svg',
     'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
-    'data.json', 'codes.json', 'api.json',
+    'codes.json', 'api.json',
     '.well-known/apple-app-site-association',
     '.well-known/assetlinks.json',
 ]

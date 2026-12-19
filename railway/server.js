@@ -17,6 +17,7 @@ const path = require('path');
 const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
+const STATEMENT_FILE = path.join(DATA_DIR, 'statement.json');
 const SITE = (process.env.SITE_ORIGIN || 'https://ussikov.github.io/site/').replace(/\/+$/, '');
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const TTL = 60 * 1000;
@@ -99,13 +100,53 @@ async function activate(h, device, name) {
   catch (e) { return { status: 502, body: { error: 'codes source unreachable' } }; }
   if (!code) return { status: 404, body: { error: 'Unknown code' } };
   if (code.exp && code.exp < todayIso()) return { status: 410, body: { error: 'Code expired' } };
-  const act = db.activated[h];
+  let act = db.activated[h];
   if (act && act.device !== device) {
     return { status: 409, body: { error: 'Code already activated on another device', label: code.label } };
   }
-  db.activated[h] = { device: device, at: new Date().toISOString(), name: String(name || '').slice(0, 80) };
+  if (!act) act = db.activated[h] = {};
+  if (!act.token) act.token = require('crypto').randomBytes(16).toString('hex');
+  act.device = device;
+  act.at = new Date().toISOString();
+  act.name = String(name || '').slice(0, 80);
   saveDb(db);
-  return { status: 200, body: { ok: true, label: code.label, reused: !!act } };
+  return { status: 200, body: { ok: true, label: code.label, reused: !!act.reused, token: act.token } };
+}
+function saveStatement(data) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(STATEMENT_FILE, JSON.stringify(data));
+  statementCache = { at: Date.now(), data: data };
+}
+function loadStatement() {
+  try { return JSON.parse(fs.readFileSync(STATEMENT_FILE, 'utf8')); }
+  catch (e) { return null; }
+}
+async function statementFor(h, device, token) {
+  const db = loadDb();
+  if (isRevoked(db, h)) return { status: 410, body: { error: 'Code revoked by owner' } };
+  const act = db.activated[h];
+  if (!act) return { status: 403, body: { error: 'Code is not activated' } };
+  if (device && act.device && device !== act.device) {
+    return { status: 403, body: { error: 'Code is bound to another device' } };
+  }
+  if (act.token && String(token || '') !== act.token) {
+    return { status: 403, body: { error: 'Bad access token' } };
+  }
+  let code;
+  try { code = await findCode(db, h); }
+  catch (e) { return { status: 502, body: { error: 'codes source unreachable' } }; }
+  if (!code) return { status: 404, body: { error: 'Unknown code' } };
+  if (code.exp && code.exp < todayIso()) return { status: 410, body: { error: 'Code expired' } };
+  let data = loadStatement();
+  if (!data) {
+    // legacy fallback: try the public data.json (kept during transition)
+    data = await new Promise(resolve => {
+      fetchJson(SITE + '/data.json?ts=' + Date.now(),
+        (e, d) => resolve(e ? null : d));
+    });
+  }
+  if (!data) return { status: 503, body: { error: 'Statement data is not loaded yet' } };
+  return { status: 200, body: data };
 }
 async function check(h) {
   const db = loadDb();
@@ -145,6 +186,31 @@ const server = http.createServer((req, res) => {
     const h = u.searchParams.get('h') || '';
     if (!/^[0-9a-f]{64}$/.test(h)) return send(res, 400, { error: 'bad code hash' });
     return check(h).then(r => send(res, 200, r));
+  }
+  if (p === '/api/data' && req.method === 'POST') {
+    return readBody(req, (e, b) => {
+      if (e) return send(res, 400, { error: 'bad json' });
+      const h = String(b.h || ''), device = String(b.device || '');
+      if (!/^[0-9a-f]{64}$/.test(h)) return send(res, 400, { error: 'bad code hash' });
+      statementFor(h, device, b.token).then(r => send(res, r.status, r.body));
+    });
+  }
+  if (p === '/api/admin/data' && req.method === 'POST') {
+    return readBody(req, (e, b) => {
+      if (e) return send(res, 400, { error: 'bad json' });
+      if (!ADMIN_TOKEN) return send(res, 501, { error: 'ADMIN_TOKEN not configured' });
+      if (String(b.token || '') !== ADMIN_TOKEN) return send(res, 403, { error: 'bad token' });
+      const d = b.data;
+      if (!d || !d.period || !Array.isArray(d.transactions)) {
+        return send(res, 400, { error: 'data must look like statement.json' });
+      }
+      saveStatement(d);
+      return send(res, 200, {
+        ok: true,
+        generatedOn: d.generatedOn || '',
+        transactions: d.transactions.length
+      });
+    });
   }
   if (p === '/api/admin' && req.method === 'POST') {
     return readBody(req, (e, b) => {

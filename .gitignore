@@ -31,3 +31,6 @@ ios_cloud/LINK.txt
 ios_cloud/preview.png
 ios_cloud/screenshot.log
 /setup_github.ps1
+ios_cloud/data.json
+access_codes.txt
+railway_admin_token.txt

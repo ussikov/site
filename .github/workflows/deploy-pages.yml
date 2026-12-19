@@ -41,10 +41,15 @@ jobs:
           python ios_cloud/validate_data.py
       - name: Build dist bundle
         run: python ios_cloud/build_deploy.py
+      - name: Push fresh statement to the access API (Railway)
+        if: ${{ secrets.RAILWAY_ADMIN_TOKEN != '' }}
+        env:
+          RAILWAY_ADMIN_TOKEN: ${{ secrets.RAILWAY_ADMIN_TOKEN }}
+        run: python ios_cloud/push_data.py
+        continue-on-error: true
       - name: Verify bundle
         run: |
           test -f ios_cloud/dist/.nojekyll
-          test -f ios_cloud/dist/data.json
           test -f ios_cloud/dist/.well-known/apple-app-site-association
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -55,7 +60,7 @@ jobs:
       - name: Summarize bundle
         run: |
           echo "Files: $(find ios_cloud/dist -type f | wc -l)" >> "$GITHUB_STEP_SUMMARY"
-          grep -m1 '"generatedOn"' ios_cloud/dist/data.json >> "$GITHUB_STEP_SUMMARY"
+          grep -m1 '"generatedOn"' ios_cloud/data.json >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     needs: build

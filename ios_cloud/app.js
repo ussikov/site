@@ -595,7 +595,48 @@ function finishUnlock() {
   LEDGER = loadLedger(CUR.id);
   updateHeader();
   el('login').hidden = true;
-  if (DATA) render();
+  loadStatement();
+}
+
+/* Statement data: served by the access API (Railway) only to activated
+   devices. Public data.json is no longer published. */
+function usable(d) {
+  return d && d.period && typeof d.totalBalance === 'number' &&
+    Array.isArray(d.transactions) && d.transactions.length > 0;
+}
+function loadStatement() {
+  var legacy = function () {
+    fetch('data.json?ts=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        if (!usable(d)) throw new Error('invalid statement payload');
+        DATA = d; render();
+      })
+      .catch(function () {
+        console.warn('cloud data unavailable, using offline fallback');
+        DATA = localFallback(); render();
+      });
+  };
+  if (!API_BASE) { legacy(); return; }
+  API_READY.then(function () {
+    if (!API_BASE) { legacy(); return; }
+    var body = {
+      h: (CUR.code && CUR.code.h) || '',
+      device: DEVICE,
+      token: CUR.token || ''
+    };
+    fetch(API_BASE + '/api/data', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().then(function (j) { return { status: r.status, body: j }; });
+    }).then(function (res) {
+      if (res.status === 200 && usable(res.body)) { DATA = res.body; render(); return; }
+      console.warn('statement API:', res.status, res.body);
+      legacy();
+    }).catch(legacy);
+  });
 }
 function submitName() {
   var n = (el('fName').value || '').trim().replace(/\s+/g, ' ');
@@ -637,9 +678,12 @@ function submitName() {
 }
 function activateOnServer(n, hit) {
   API_READY.then(function () {
-    if (!API_BASE) { proceedSignup(n, hit); return; } // server not configured yet
+    if (!API_BASE) { proceedSignup(n, hit, ''); return; } // server not configured yet
     apiActivate(hit.h, n).then(function (r) {
-      if (r.status === 200 && r.body && r.body.ok) { proceedSignup(n, hit); return; }
+      if (r.status === 200 && r.body && r.body.ok) {
+        proceedSignup(n, hit, r.body.token || '');
+        return;
+      }
       el('fNameGo').disabled = false;
       fail((r.body && r.body.error) ? r.body.error : 'Activation failed.');
     }).catch(function () {
@@ -648,9 +692,9 @@ function activateOnServer(n, hit) {
     });
   });
 }
-function proceedSignup(n, codeObj) {
+function proceedSignup(n, codeObj, token) {
   pendingName = n;
-  CUR = { id: 'u' + Date.now(), name: n, hash: null,
+  CUR = { id: 'u' + Date.now(), name: n, hash: null, token: token || '',
           code: { h: codeObj.h, label: codeObj.label || '' } };
   el('loginAva').textContent = initialsOf(n);
   el('loginName').textContent = n;
@@ -686,22 +730,6 @@ el('userList').addEventListener('click', function (e) {
 el('lockRow').addEventListener('click', function () { show('more'); lockApp(); });
 
 startLogin();
-
-function usable(d) {
-  return d && d.period && typeof d.totalBalance === 'number' &&
-    Array.isArray(d.transactions) && d.transactions.length > 0;
-}
-
-fetch('data.json?ts=' + Date.now(), { cache: 'no-store' })
-  .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-  .then(function (d) {
-    if (!usable(d)) throw new Error('invalid statement payload');
-    DATA = d; render();
-  })
-  .catch(function (err) {
-    console.warn('cloud data unavailable, using offline fallback:', err);
-    DATA = localFallback(); render();
-  });
 
 // Service workers need HTTPS (or localhost); skip noisy failures on plain LAN HTTP.
 var secure = location.protocol === 'https:' || location.hostname === 'localhost' ||
