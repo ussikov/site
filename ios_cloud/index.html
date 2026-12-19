@@ -113,10 +113,25 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
 .pill{display:block;width:100%;border:none;border-radius:16px;background:#fff;color:#0b0c10;
   font-size:15px;font-weight:700;padding:14px;cursor:pointer;margin-top:14px}
 .pill:active{opacity:.85}
+[hidden]{display:none!important}
+/* passcode lock */
+.login{position:fixed;inset:0;background:var(--bg);z-index:30;display:flex;align-items:center;justify-content:center}
+.login-in{text-align:center;width:100%;max-width:320px;padding:0 24px}
+.ava.big{width:64px;height:64px;font-size:24px;margin:0 auto 10px}
+.login-name{font-size:18px;font-weight:700}
+.login-sub{font-size:13px;color:var(--dim);margin-top:4px}
+.dots{display:flex;gap:14px;justify-content:center;margin:22px 0 6px}
+.dots i{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--dim)}
+.dots i.on{background:var(--txt);border-color:var(--txt)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}
+.key{width:72px;height:72px;margin:0 auto;border-radius:50%;border:1px solid var(--line);
+  background:var(--card);color:var(--txt);font-size:24px;font-weight:600;cursor:pointer;
+  display:grid;place-items:center;padding:0}
+.key:active{background:#22252f}
 @media print{
   :root{--bg:#fff;--card:#fff;--line:#ddd;--txt:#111;--dim:#666;--pos:#087a4b;--neg:#b3261e}
   body{padding:0}
-  .tabbar,.quick,.toast,.hint,.chips,.btn,.link,.print-hide,.ovl,.sheet{display:none!important}
+  .tabbar,.quick,.toast,.hint,.chips,.btn,.link,.print-hide,.ovl,.sheet,.login{display:none!important}
   .view{display:none!important}
   #view-statement{display:block!important}
   .card{border:1px solid #ccc;border-radius:0;margin:0 0 10px;padding:10px}
@@ -222,6 +237,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
 
     <div class="sec">Settings</div>
     <div class="card">
+      <div class="row" id="lockRow"><div class="ico">🔒</div><div class="nm"><b>Lock app</b><span>Require passcode again</span></div><div class="chev">›</div></div>
       <div class="row"><div class="ico">🛡️</div><div class="nm"><b>Security &amp; Privacy</b><span>Passcode, Face ID, cards</span></div><div class="chev">›</div></div>
       <div class="row"><div class="ico">🎁</div><div class="nm"><b>Rewards &amp; Perks</b><span>Cashback and offers</span></div><div class="chev">›</div></div>
       <div class="row"><div class="ico">⚙️</div><div class="nm"><b>App Settings</b><span>Preferences</span></div><div class="chev">›</div></div>
@@ -245,6 +261,30 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
   <button class="tab" data-tab="analytics"><span class="ti">◔</span><span>Analytics</span></button>
   <button class="tab" data-tab="more"><span class="ti">⋯</span><span>More</span></button>
 </nav>
+
+<div class="login" id="login" hidden>
+  <div class="login-in">
+    <div class="ava big">LA</div>
+    <div class="login-name">LINURA ALIMOVA</div>
+    <div class="login-sub" id="loginSub">Enter passcode</div>
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    <div class="err" id="pinErr" hidden>Wrong passcode, try again</div>
+    <div class="pad" id="pad">
+      <button class="key" data-k="1">1</button>
+      <button class="key" data-k="2">2</button>
+      <button class="key" data-k="3">3</button>
+      <button class="key" data-k="4">4</button>
+      <button class="key" data-k="5">5</button>
+      <button class="key" data-k="6">6</button>
+      <button class="key" data-k="7">7</button>
+      <button class="key" data-k="8">8</button>
+      <button class="key" data-k="9">9</button>
+      <span></span>
+      <button class="key" data-k="0">0</button>
+      <button class="key" data-k="back">⌫</button>
+    </div>
+  </div>
+</div>
 
 <div class="ovl" id="ovl" hidden>
   <div class="sheet" id="sheet"></div>

@@ -376,6 +376,91 @@ el('qaAdd').addEventListener('click', addForm);
 el('qaSend').addEventListener('click', sendForm);
 el('qaExch').addEventListener('click', exForm);
 
+/* ---- passcode lock (per device, like the Revolut app passcode) ---- */
+var PIN_KEY = 'revo_pin_v1';
+var pinBuf = '', pinMode = 'verify', pinFirst = '';
+
+function pinHash(s) {
+  var salted = s + ':revo-statement';
+  if (window.crypto && crypto.subtle && location.protocol === 'https:') {
+    return crypto.subtle.digest('SHA-256',
+      new TextEncoder().encode(salted)).then(function (b) {
+      return Array.prototype.map.call(new Uint8Array(b), function (x) {
+        return ('0' + x.toString(16)).slice(-2);
+      }).join('');
+    });
+  }
+  var h = 5381; // plain-HTTP fallback (LAN demo only)
+  for (var i = 0; i < salted.length; i++) h = ((h << 5) + h + salted.charCodeAt(i)) >>> 0;
+  return Promise.resolve('f' + h.toString(16));
+}
+function getPinStore() {
+  try { return JSON.parse(localStorage.getItem(PIN_KEY)); } catch (e) { return null; }
+}
+function setPinStore(o) {
+  try { localStorage.setItem(PIN_KEY, JSON.stringify(o)); } catch (e) {}
+}
+
+function renderDots() {
+  var dots = el('dots').children;
+  for (var i = 0; i < 4; i++) dots[i].classList.toggle('on', i < pinBuf.length);
+}
+function setSub(t) { el('loginSub').textContent = t; }
+
+function startLogin() {
+  pinMode = getPinStore() ? 'verify' : 'create';
+  pinBuf = ''; pinFirst = '';
+  el('pinErr').hidden = true;
+  setSub(pinMode === 'verify' ? 'Enter passcode' : 'Create passcode · 4 digits');
+  renderDots();
+  el('login').hidden = false;
+}
+function lockApp() { startLogin(); }
+
+function checkPin() {
+  if (pinMode === 'create') {
+    pinFirst = pinBuf;
+    pinMode = 'confirm';
+    pinBuf = '';
+    el('pinErr').hidden = true;
+    setSub('Confirm passcode');
+    renderDots();
+  } else if (pinMode === 'confirm') {
+    if (pinBuf === pinFirst) {
+      pinHash(pinBuf).then(function (h) { setPinStore({ hash: h }); unlock(); });
+    } else {
+      pinMode = 'create'; pinBuf = ''; pinFirst = '';
+      setSub('Passcodes differ — create again');
+      renderDots();
+    }
+  } else {
+    var st = getPinStore();
+    pinHash(pinBuf).then(function (h) {
+      if (st && h === st.hash) { unlock(); }
+      else {
+        pinBuf = '';
+        el('pinErr').hidden = false;
+        renderDots();
+      }
+    });
+  }
+}
+function unlock() { el('login').hidden = true; }
+
+el('pad').addEventListener('click', function (e) {
+  var b = e.target.closest('.key');
+  if (!b || el('login').hidden) return;
+  var k = b.dataset.k;
+  if (k === 'back') { pinBuf = pinBuf.slice(0, -1); renderDots(); return; }
+  if (pinBuf.length >= 4) return;
+  pinBuf += k;
+  renderDots();
+  if (pinBuf.length === 4) setTimeout(checkPin, 160);
+});
+el('lockRow').addEventListener('click', function () { show('more'); lockApp(); });
+
+startLogin();
+
 function usable(d) {
   return d && d.period && typeof d.totalBalance === 'number' &&
     Array.isArray(d.transactions) && d.transactions.length > 0;
