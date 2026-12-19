@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Revolut — USD Statement</title>
+<title>Revolut</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Statement">
+<meta name="apple-mobile-web-app-title" content="Revolut">
 <meta name="theme-color" content="#0b0c10">
 <link rel="manifest" href="manifest.json">
-<meta name="description" content="Cloud USD statement: payments and expenses up to today">
+<meta name="description" content="Revolut account: home, statement, analytics — always up to today">
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -18,10 +18,14 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
-body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-left);
+  padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .wrap{max-width:520px;margin:0 auto;padding:0 16px}
+.view{display:none}.view.on{display:block}
 header{display:flex;align-items:center;justify-content:space-between;padding:18px 0 10px}
+.who{display:flex;align-items:center;gap:12px}
+.ava{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#7b8cff,#5ad19b);
+  display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff;flex:0 0 auto}
 .brand{font-size:20px;font-weight:700;letter-spacing:-.4px}
 .sub{font-size:13px;color:var(--dim);margin-top:2px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:12px 0}
@@ -29,11 +33,13 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
 .bal{font-size:36px;font-weight:650;letter-spacing:-1.2px;margin-top:6px;font-variant-numeric:tabular-nums}
 .period{font-size:13px;color:var(--dim);margin-top:8px}
 .gen{font-size:12px;color:var(--dim);margin-top:6px}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
-.chips::-webkit-scrollbar{display:none}
-.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--dim);
-  border-radius:999px;padding:8px 14px;font-size:13px;cursor:pointer}
-.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.quick{display:flex;gap:12px;margin:14px 0 4px}
+.qa{flex:1;background:var(--card);border:1px solid var(--line);border-radius:16px;color:var(--txt);
+  padding:12px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;cursor:pointer}
+.qa:active{opacity:.8}
+.qai{font-size:20px;line-height:1}
+.sechead{display:flex;align-items:baseline;justify-content:space-between;margin:18px 4px 8px}
+.link{background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;padding:0}
 .sec{font-size:13px;font-weight:600;color:var(--dim);margin:18px 4px 8px;text-transform:uppercase;letter-spacing:.6px}
 .row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:none}
@@ -45,16 +51,42 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
 .amt{text-align:right;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;flex:0 0 auto}
 .amt.pos{color:var(--pos)}.amt.neg{color:var(--neg)}
 .amt small{display:block;font-size:11px;color:var(--dim);font-weight:400;margin-top:2px}
-.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
-  background:rgba(11,12,16,.92);backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:5}
-.btn{display:block;width:100%;max-width:488px;margin:0 auto;border:none;border-radius:14px;
+.chev{color:var(--dim);font-size:18px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.kv:last-child{border-bottom:none}
+.kv span{color:var(--dim)}
+.kv b{font-weight:600;text-align:right}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--dim);
+  border-radius:999px;padding:8px 14px;font-size:13px;cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.anrow{margin:12px 0}
+.anrow .top{display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:6px}
+.anbar{height:6px;border-radius:3px;background:#22252f;overflow:hidden}
+.anbar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.tabbar{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(11,12,16,.94);
+  backdrop-filter:blur(14px);border-top:1px solid var(--line);z-index:6;
+  padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+.tab{flex:1;background:none;border:none;color:var(--dim);display:flex;flex-direction:column;
+  align-items:center;gap:3px;font-size:10.5px;cursor:pointer;padding:6px 0}
+.tab .ti{font-size:20px;line-height:1}
+.tab.on{color:var(--txt)}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  background:#22252f;border:1px solid var(--line);color:var(--txt);font-size:13px;border-radius:12px;
+  padding:10px 16px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9;white-space:nowrap}
+.toast.on{opacity:1}
+.btn{display:block;width:100%;border:none;border-radius:14px;margin:14px 0 4px;
   background:var(--accent);color:#fff;font-size:15px;font-weight:600;padding:14px;cursor:pointer}
 .btn:active{opacity:.8}
 .hint{text-align:center;font-size:11px;color:var(--dim);margin:14px 0 0}
 .err{color:var(--neg);font-size:13px;padding:12px}
 @media print{
   :root{--bg:#fff;--card:#fff;--line:#ddd;--txt:#111;--dim:#666;--pos:#087a4b;--neg:#b3261e}
-  body{padding:0}.bar,.chips,.hint{display:none!important}
+  body{padding:0}
+  .tabbar,.quick,.toast,.hint,.chips,.btn,.link,.print-hide{display:none!important}
+  .view{display:none!important}
+  #view-statement{display:block!important}
   .card{border:1px solid #ccc;border-radius:0;margin:0 0 10px;padding:10px}
   .wrap{max-width:none;padding:0 8px}
   .row{break-inside:avoid;padding:6px 0}
@@ -67,33 +99,121 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <div><div class="brand">Revolut</div><div class="sub">USD Statement</div></div>
-    <div class="sub" id="badge">—</div>
-  </header>
 
-  <div class="printonly" style="font-size:12px;color:#666;margin-bottom:8px" id="printMeta"></div>
+  <section class="view on" id="view-home">
+    <header>
+      <div class="who">
+        <div class="ava">LA</div>
+        <div><div class="brand">LINURA ALIMOVA</div><div class="sub">Revolut · Personal</div></div>
+      </div>
+      <div class="sub" id="badge">—</div>
+    </header>
 
-  <div class="card">
-    <div class="k">Total balance</div>
-    <div class="bal" id="balance">—</div>
-    <div class="period" id="period">—</div>
-    <div class="gen" id="generated">—</div>
-  </div>
+    <div class="card">
+      <div class="k">USD Account · Total balance</div>
+      <div class="bal" id="balance">—</div>
+      <div class="period" id="period">—</div>
+      <div class="gen" id="generated">—</div>
+    </div>
 
-  <div class="chips" id="chips">
-    <button class="chip on" data-f="30">Last 30 Days</button>
-    <button class="chip" data-f="month">Current Month</button>
-    <button class="chip" data-f="year">Year <span id="yearLabel">2026</span></button>
-    <button class="chip" data-f="all">All</button>
-  </div>
+    <div class="quick">
+      <button class="qa" id="qaAdd"><span class="qai">＋</span><span>Add money</span></button>
+      <button class="qa" id="qaExch"><span class="qai">⇄</span><span>Exchange</span></button>
+      <button class="qa" data-go="analytics"><span class="qai">◔</span><span>Analytics</span></button>
+      <button class="qa" data-go="more"><span class="qai">⋯</span><span>More</span></button>
+    </div>
 
-  <div class="sec" id="secTitle">Statement Transactions</div>
-  <div class="card" id="list"><div class="err">Loading statement…</div></div>
-  <div class="hint" id="hint">Share → Add to Home Screen for the full-screen iOS app experience.</div>
+    <div class="sec">Pockets</div>
+    <div class="card">
+      <div class="row"><div class="ico">💵</div>
+        <div class="nm"><b>USD Account</b><span>Main · Card 416598******2390</span></div>
+        <div class="amt" id="pockUsd">—</div></div>
+      <div class="row"><div class="ico">💶</div>
+        <div class="nm"><b>EUR Vault</b><span>Savings pocket</span></div>
+        <div class="amt">€4,120.00</div></div>
+      <div class="row"><div class="ico">₿</div>
+        <div class="nm"><b>Crypto / BTC</b><span>Bitcoin</span></div>
+        <div class="amt">0.14 BTC</div></div>
+    </div>
+
+    <div class="sechead">
+      <div class="sec" style="margin:0">Recent transactions</div>
+      <button class="link" id="seeAll">See all</button>
+    </div>
+    <div class="card" id="recentList"><div class="err">Loading…</div></div>
+
+    <div class="hint">Share → Add to Home Screen for the full-screen app experience.</div>
+  </section>
+
+  <section class="view" id="view-statement">
+    <header>
+      <div><div class="brand">USD Statement</div><div class="sub" id="genLabel">—</div></div>
+      <div class="sub print-hide" id="badge2"></div>
+    </header>
+    <div class="printonly" id="printMeta"></div>
+    <div class="card print-hide" style="padding:12px 18px"><span class="period" id="stPeriod" style="margin-top:0">—</span></div>
+
+    <div class="chips" id="chips">
+      <button class="chip on" data-f="30">Last 30 Days</button>
+      <button class="chip" data-f="month">Current Month</button>
+      <button class="chip" data-f="year">Year <span id="yearLabel">2026</span></button>
+      <button class="chip" data-f="all">All</button>
+    </div>
+
+    <div class="sec" id="secTitle">Statement Transactions</div>
+    <div class="card" id="list"><div class="err">Loading statement…</div></div>
+
+    <button class="btn" id="pdfBtn">PDF Statement</button>
+  </section>
+  <section class="view" id="view-analytics">
+    <header>
+      <div><div class="brand">Analytics</div><div class="sub" id="anLabel">—</div></div>
+    </header>
+    <div class="sec">Spending by category</div>
+    <div class="card" id="anList"><div class="err">Loading…</div></div>
+  </section>
+
+  <section class="view" id="view-more">
+    <header>
+      <div><div class="brand">More</div><div class="sub">Account · Support</div></div>
+    </header>
+
+    <div class="sec">Account details</div>
+    <div class="card">
+      <div class="kv"><span>Bank</span><b>Revolut Bank UAB</b></div>
+      <div class="kv"><span>Account</span><b>USD Account (Current Account)</b></div>
+      <div class="kv"><span>Card</span><b>416598******2390</b></div>
+      <div class="kv"><span>IBAN</span><b>LT24 3250 0134 3427 4306</b></div>
+      <div class="kv"><span>BIC</span><b>REVOLT21</b></div>
+    </div>
+
+    <div class="sec">Settings</div>
+    <div class="card">
+      <div class="row"><div class="ico">🛡️</div><div class="nm"><b>Security &amp; Privacy</b><span>Passcode, Face ID, cards</span></div><div class="chev">›</div></div>
+      <div class="row"><div class="ico">🎁</div><div class="nm"><b>Rewards &amp; Perks</b><span>Cashback and offers</span></div><div class="chev">›</div></div>
+      <div class="row"><div class="ico">⚙️</div><div class="nm"><b>App Settings</b><span>Preferences</span></div><div class="chev">›</div></div>
+      <div class="row"><div class="ico">📞</div><div class="nm"><b>Help &amp; Support</b><span>+370 5 214 3608 · Report lost or stolen card</span></div><div class="chev">›</div></div>
+    </div>
+
+    <div class="sec">Statement</div>
+    <div class="card">
+      <div class="row"><div class="ico">📄</div>
+        <div class="nm"><b>PDF Statement</b><span id="morePeriod">—</span></div>
+        <div class="chev">›</div></div>
+    </div>
+
+    <div class="gen" style="text-align:center;margin-top:14px">© 2026 Revolut Bank UAB</div>
+  </section>
+
 </div>
+<nav class="tabbar" id="tabbar">
+  <button class="tab on" data-tab="home"><span class="ti">⌂</span><span>Home</span></button>
+  <button class="tab" data-tab="statement"><span class="ti">≡</span><span>Statement</span></button>
+  <button class="tab" data-tab="analytics"><span class="ti">◔</span><span>Analytics</span></button>
+  <button class="tab" data-tab="more"><span class="ti">⋯</span><span>More</span></button>
+</nav>
 
-<div class="bar"><button class="btn" id="pdfBtn">PDF Statement</button></div>
+<div class="toast" id="toast"></div>
 <script src="app.js"></script>
 </body>
 </html>

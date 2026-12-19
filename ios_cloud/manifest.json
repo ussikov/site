@@ -1,7 +1,7 @@
 {
-  "name": "Revolut — USD Statement",
-  "short_name": "Statement",
-  "description": "Cloud statement: payments and expenses up to today",
+  "name": "Revolut",
+  "short_name": "Revolut",
+  "description": "Revolut account: home, statement, analytics — always up to today",
   "start_url": "index.html",
   "scope": "./",
   "display": "standalone",

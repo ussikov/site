@@ -1,19 +1,26 @@
-/* iOS cloud client: thin UI over the cloud-hosted data.json.
-   Data is generated server-side up to TODAY, so no date is ever hardcoded. */
+/* Revolut cloud client: Home / Statement / Analytics / More.
+   Data comes from cloud-hosted data.json, generated up to TODAY. */
 'use strict';
 
 var DATA = null;
 var FILTER = '30';
+var TAB = 'home';
 var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+function el(id) { return document.getElementById(id); }
 
 function fmtDate(iso) {
   var p = iso.split('-');
   return p[2].replace(/^0/, '') + ' ' + MON[parseInt(p[1], 10) - 1] + ', ' + p[0];
 }
 
-function money(v) {
-  return (v < 0 ? '-$' : '+$') + Math.abs(v).toLocaleString('en-US',
+function fmtMoney(v) {
+  return '$' + Math.abs(v).toLocaleString('en-US',
       { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function money(v) {
+  return (v < 0 ? '-' : '+') + fmtMoney(v);
 }
 
 function iconFor(cat) {
@@ -59,34 +66,157 @@ function inFilter(t) {
   return true;
 }
 
-function render() {
-  document.getElementById('balance').textContent =
-    '$' + DATA.totalBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  document.getElementById('period').textContent = DATA.period.label;
-  document.getElementById('generated').textContent = DATA.generatedOnLabel;
-  document.getElementById('yearLabel').textContent = DATA.year;
-  document.getElementById('badge').textContent = DATA._offline ? 'offline' : 'cloud';
-  document.getElementById('printMeta').textContent =
+function txRow(t) {
+  return '<div class="row">' +
+    '<div class="ico">' + iconFor(t.category) + '</div>' +
+    '<div class="nm"><b>' + t.name + '</b><span>' + t.desc + ' · ' + t.category + '</span></div>' +
+    '<div class="amt ' + (t.amount >= 0 ? 'pos' : 'neg') + '">' + money(t.amount) +
+    '<small>bal ' + t.balance.toFixed(2) + '</small></div></div>';
+}
+
+/* ---- HOME ---- */
+function renderHome() {
+  el('balance').textContent = fmtMoney(DATA.totalBalance);
+  el('period').textContent = DATA.period.label;
+  el('generated').textContent = DATA.generatedOnLabel;
+  el('badge').textContent = DATA._offline ? 'offline' : 'cloud';
+  el('pockUsd').textContent = fmtMoney(DATA.totalBalance);
+  el('recentList').innerHTML = DATA.transactions.slice(0, 5).map(txRow).join('');
+}
+
+/* ---- STATEMENT ---- */
+function renderStatement() {
+  el('genLabel').textContent = DATA.generatedOnLabel;
+  el('stPeriod').textContent = DATA.period.label;
+  el('yearLabel').textContent = DATA.year;
+  el('badge2').textContent = DATA._offline ? 'offline' : 'cloud';
+  el('printMeta').textContent =
     DATA.generatedOnLabel + '  •  ' + DATA.period.label + '  •  © ' + DATA.year + ' Revolut Bank UAB';
 
   var list = DATA.transactions.filter(inFilter);
-  var el = document.getElementById('list');
-  if (!list.length) { el.innerHTML = '<div class="err">No transactions in this period.</div>'; return; }
-  var html = '', last = '';
-  list.forEach(function (t) {
-    if (t.dateLabel !== last) {
-      html += '<div class="sec" style="margin:10px 0 4px">' + t.dateLabel + '</div>';
-      last = t.dateLabel;
-    }
-    html += '<div class="row">' +
-      '<div class="ico">' + iconFor(t.category) + '</div>' +
-      '<div class="nm"><b>' + t.name + '</b><span>' + t.desc + ' · ' + t.category + '</span></div>' +
-      '<div class="amt ' + (t.amount >= 0 ? 'pos' : 'neg') + '">' + money(t.amount) +
-      '<small>bal ' + t.balance.toFixed(2) + '</small></div></div>';
+  if (!list.length) {
+    el('list').innerHTML = '<div class="err">No transactions in this period.</div>';
+  } else {
+    var html = '', last = '';
+    list.forEach(function (t) {
+      if (t.dateLabel !== last) {
+        html += '<div class="sec" style="margin:10px 0 4px">' + t.dateLabel + '</div>';
+        last = t.dateLabel;
+      }
+      html += txRow(t);
+    });
+    el('list').innerHTML = html;
+  }
+  el('secTitle').textContent = 'Statement Transactions · ' + list.length;
+}
+/* ---- ANALYTICS ---- */
+function renderAnalytics() {
+  el('anLabel').textContent = 'Current Month · ' + DATA.currentMonth;
+  var month = DATA.period.to.slice(0, 7);
+  var sums = {}, total = 0;
+  DATA.transactions.forEach(function (t) {
+    if (t.date.slice(0, 7) !== month || t.amount >= 0) return;
+    var spent = -t.amount;
+    sums[t.category] = (sums[t.category] || 0) + spent;
+    total += spent;
   });
-  el.innerHTML = html;
-  document.getElementById('secTitle').textContent =
-    'Statement Transactions · ' + list.length;
+  var keys = Object.keys(sums).sort(function (a, b) { return sums[b] - sums[a]; });
+  if (!keys.length) {
+    el('anList').innerHTML = '<div class="err">No spending this month yet.</div>';
+    return;
+  }
+  var html = '';
+  keys.forEach(function (k) {
+    var pct = Math.round(sums[k] / total * 100);
+    html += '<div class="anrow"><div class="top"><span>' + iconFor(k) + ' ' + k +
+      '</span><b>' + fmtMoney(sums[k]) + ' · ' + pct + '%</b></div>' +
+      '<div class="anbar"><i style="width:' + pct + '%"></i></div></div>';
+  });
+  html += '<div class="kv" style="margin-top:12px"><span>Total spent in ' + DATA.currentMonth +
+    '</span><b>' + fmtMoney(total) + '</b></div>';
+  el('anList').innerHTML = html;
+}
+
+function render() {
+  renderHome();
+  renderStatement();
+  renderAnalytics();
+  el('morePeriod').textContent = DATA.period.label;
+}
+
+/* ---- NAVIGATION ---- */
+function show(tab) {
+  TAB = tab;
+  ['home', 'statement', 'analytics', 'more'].forEach(function (v) {
+    el('view-' + v).classList.toggle('on', v === tab);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) {
+    t.classList.toggle('on', t.dataset.tab === tab);
+  });
+  window.scrollTo(0, 0);
+}
+
+var toastTimer = null;
+function toast(msg) {
+  var t = el('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove('on'); }, 1800);
+}
+
+el('tabbar').addEventListener('click', function (e) {
+  var b = e.target.closest('.tab');
+  if (b) show(b.dataset.tab);
+});
+
+Array.prototype.forEach.call(document.querySelectorAll('.qa[data-go]'), function (b) {
+  b.addEventListener('click', function () { show(b.dataset.go); });
+});
+
+el('seeAll').addEventListener('click', function () { show('statement'); });
+
+el('chips').addEventListener('click', function (e) {
+  var b = e.target.closest('.chip');
+  if (!b) return;
+  FILTER = b.dataset.f;
+  Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (c) {
+    c.classList.toggle('on', c === b);
+  });
+  renderStatement();
+});
+
+el('pdfBtn').addEventListener('click', function () {
+  show('statement');
+  setTimeout(function () { window.print(); }, 60);  // iOS Safari: Print -> pinch -> Save as PDF
+});
+
+el('qaAdd').addEventListener('click', function () { toast('Add money — demo action'); });
+el('qaExch').addEventListener('click', function () { toast('Exchange — demo action'); });
+
+function usable(d) {
+  return d && d.period && typeof d.totalBalance === 'number' &&
+    Array.isArray(d.transactions) && d.transactions.length > 0;
+}
+
+fetch('data.json?ts=' + Date.now(), { cache: 'no-store' })
+  .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  .then(function (d) {
+    if (!usable(d)) throw new Error('invalid statement payload');
+    DATA = d; render();
+  })
+  .catch(function (err) {
+    console.warn('cloud data unavailable, using offline fallback:', err);
+    DATA = localFallback(); render();
+  });
+
+// Service workers need HTTPS (or localhost); skip noisy failures on plain LAN HTTP.
+var secure = location.protocol === 'https:' || location.hostname === 'localhost' ||
+             location.hostname === '127.0.0.1';
+if (secure && 'serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  });
 }
 
 document.getElementById('chips').addEventListener('click', function (e) {
