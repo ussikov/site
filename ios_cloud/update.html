@@ -28,10 +28,8 @@
 'use strict';
 var st = document.getElementById('st');
 function say(t) { st.textContent = t; }
-function done() {
-  say('Готово! Открываю обновлённую версию…');
-  setTimeout(function () { location.replace('./?fresh=' + Date.now()); }, 700);
-}
+function goFresh() { location.replace('./?fresh=' + Date.now()); }
+
 function cleanup() {
   say('Удаляю старые копии…');
   var step = Promise.resolve();
@@ -49,15 +47,49 @@ function cleanup() {
       });
     });
   }
-  step.then(done).catch(done);
+  return step;
 }
-document.getElementById('go').addEventListener('click', cleanup);
-window.addEventListener('load', function () { setTimeout(cleanup, 400); });
+
+function registerNew() {
+  if (!navigator.serviceWorker) { say('Готово!'); return Promise.resolve(); }
+  say('Ставлю свежую версию…');
+  // cache-bust so the browser never reuses a stale worker script
+  return navigator.serviceWorker.register('sw.js?upd=' + Date.now())
+    .then(function (reg) {
+      // sw.js ships with skipWaiting+claim, so it activates on its own.
+      // Wait until an active worker exists, then the next navigation is
+      // guaranteed to be served by the NEW worker, not the stale one.
+      if (reg.active) return;
+      return new Promise(function (resolve) {
+        var t = setTimeout(resolve, 9000); // don't hang forever
+        if (navigator.serviceWorker.controller) { clearTimeout(t); resolve(); return; }
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          clearTimeout(t); resolve();
+        });
+        navigator.serviceWorker.ready.then(function () {
+          clearTimeout(t); resolve();
+        });
+      });
+    })
+    .catch(function () { /* registration failed — still try a plain reload */ });
+}
+
+var busy = false;
+function run() {
+  if (busy) return;
+  busy = true;
+  cleanup()
+    .then(registerNew)
+    .then(function () { say('Готово! Открываю обновлённую версию…'); setTimeout(goFresh, 700); })
+    .catch(function () { say('Готово! Открываю обновлённую версию…'); setTimeout(goFresh, 700); });
+}
+
+document.getElementById('go').addEventListener('click', run);
+window.addEventListener('load', function () { setTimeout(run, 400); });
+// safety: if we are still on this page after 20 s, force the jump
 setTimeout(function () {
-  if (location.pathname.toLowerCase().indexOf('update.html') !== -1) {
-    location.replace('./?fresh=' + Date.now());
-  }
-}, 8000);
+  if (location.pathname.toLowerCase().indexOf('update.html') !== -1) goFresh();
+}, 20000);
 </script>
 </body>
 </html>
