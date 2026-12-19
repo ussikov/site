@@ -81,10 +81,42 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
 .btn:active{opacity:.8}
 .hint{text-align:center;font-size:11px;color:var(--dim);margin:14px 0 0}
 .err{color:var(--neg);font-size:13px;padding:12px}
+/* letter avatars like Revolut merchant icons */
+.ico.av{color:#fff;font-weight:700;font-size:15px}
+/* transfer sheets */
+.ovl{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);z-index:20;
+  display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:520px;background:#191c26;border:1px solid var(--line);border-bottom:none;
+  border-radius:22px 22px 0 0;padding:10px 18px calc(20px + env(safe-area-inset-bottom));animation:up .25s ease}
+@keyframes up{from{transform:translateY(46px);opacity:.4}to{transform:none;opacity:1}}
+.handle{width:38px;height:4px;border-radius:2px;background:var(--line);margin:2px auto 14px}
+.stitle{text-align:center;font-size:17px;font-weight:700;margin-bottom:14px}
+.amtIn{width:100%;background:#22252f;border:1px solid var(--line);border-radius:14px;color:var(--txt);
+  font-size:30px;font-weight:700;padding:12px 14px;text-align:center;font-variant-numeric:tabular-nums}
+.frow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;
+  border-bottom:1px solid var(--line);font-size:14px}
+.frow span{color:var(--dim)}
+.frow b{font-weight:600;text-align:right}
+.toIn{width:100%;background:#22252f;border:1px solid var(--line);border-radius:14px;color:var(--txt);
+  font-size:15px;font-weight:600;padding:12px 14px;margin-top:10px}
+.spin{width:46px;height:46px;border-radius:50%;border:4px solid #2c3050;border-top-color:var(--accent);
+  animation:rot .8s linear infinite;margin:28px auto 18px}
+@keyframes rot{to{transform:rotate(360deg)}}
+.step{text-align:center;font-size:15px;font-weight:600}
+.sub2{text-align:center;font-size:12px;color:var(--dim);margin-top:6px}
+.okwrap{text-align:center;padding:16px 0 4px}
+.ok{width:64px;height:64px;border-radius:50%;background:var(--pos);color:#04140d;display:grid;
+  place-items:center;font-size:30px;font-weight:800;margin:0 auto 14px;animation:pop .35s ease}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+.danger{border:1px solid var(--line);background:#22252f;border-radius:12px;color:var(--neg);
+  font-size:12px;padding:9px;margin-top:12px;text-align:center}
+.pill{display:block;width:100%;border:none;border-radius:16px;background:#fff;color:#0b0c10;
+  font-size:15px;font-weight:700;padding:14px;cursor:pointer;margin-top:14px}
+.pill:active{opacity:.85}
 @media print{
   :root{--bg:#fff;--card:#fff;--line:#ddd;--txt:#111;--dim:#666;--pos:#087a4b;--neg:#b3261e}
   body{padding:0}
-  .tabbar,.quick,.toast,.hint,.chips,.btn,.link,.print-hide{display:none!important}
+  .tabbar,.quick,.toast,.hint,.chips,.btn,.link,.print-hide,.ovl,.sheet{display:none!important}
   .view{display:none!important}
   #view-statement{display:block!important}
   .card{border:1px solid #ccc;border-radius:0;margin:0 0 10px;padding:10px}
@@ -118,6 +150,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
 
     <div class="quick">
       <button class="qa" id="qaAdd"><span class="qai">＋</span><span>Add money</span></button>
+      <button class="qa" id="qaSend"><span class="qai">➤</span><span>Send</span></button>
       <button class="qa" id="qaExch"><span class="qai">⇄</span><span>Exchange</span></button>
       <button class="qa" data-go="analytics"><span class="qai">◔</span><span>Analytics</span></button>
       <button class="qa" data-go="more"><span class="qai">⋯</span><span>More</span></button>
@@ -130,7 +163,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
         <div class="amt" id="pockUsd">—</div></div>
       <div class="row"><div class="ico">💶</div>
         <div class="nm"><b>EUR Vault</b><span>Savings pocket</span></div>
-        <div class="amt">€4,120.00</div></div>
+        <div class="amt" id="pockEur">€4,120.00</div></div>
       <div class="row"><div class="ico">₿</div>
         <div class="nm"><b>Crypto / BTC</b><span>Bitcoin</span></div>
         <div class="amt">0.14 BTC</div></div>
@@ -212,6 +245,10 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
   <button class="tab" data-tab="analytics"><span class="ti">◔</span><span>Analytics</span></button>
   <button class="tab" data-tab="more"><span class="ti">⋯</span><span>More</span></button>
 </nav>
+
+<div class="ovl" id="ovl" hidden>
+  <div class="sheet" id="sheet"></div>
+</div>
 
 <div class="toast" id="toast"></div>
 <script src="app.js"></script>

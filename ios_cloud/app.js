@@ -30,6 +30,60 @@ function iconFor(cat) {
             'Top-up': '\u{2795}' })[cat] || '\u{1F4B3}';
 }
 
+/* ---- letter avatars, like Revolut merchant icons ---- */
+function avColor(name) {
+  var h = 0;
+  for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  var p = ['#3f4bb5', '#2f8f6b', '#b5583f', '#8f3f7a', '#3f7ab5', '#7a8f3f', '#b53f56', '#5a5f6b'];
+  return p[h % p.length];
+}
+function avatar(t) {
+  var ch = (t.name || '?').trim().charAt(0).toUpperCase();
+  return '<div class="ico av" style="background:' + avColor(t.name || '?') + '">' + ch + '</div>';
+}
+
+/* ---- local transfer ledger: fake transfers, persisted, merged into statement ---- */
+var LEDGER_KEY = 'revo_ledger_v1';
+var LEDGER = (function () {
+  try {
+    var l = JSON.parse(localStorage.getItem(LEDGER_KEY));
+    return Array.isArray(l) ? l : [];
+  } catch (e) { return []; }
+})();
+function saveLedger() {
+  try { localStorage.setItem(LEDGER_KEY, JSON.stringify(LEDGER)); } catch (e) {}
+}
+function todayIso() {
+  return (DATA && DATA.period && DATA.period.to) || new Date().toISOString().slice(0, 10);
+}
+function ledgerEur() {
+  var eur = 0;
+  LEDGER.forEach(function (t) { eur += (t.eur || 0); });
+  return 4120.00 + eur;
+}
+function derivedBalance() {
+  var b = DATA ? DATA.totalBalance : 0;
+  LEDGER.forEach(function (t) { b += t.amount; });
+  return Math.round(b * 100) / 100;
+}
+function ledgerRows() {
+  var b = DATA ? DATA.totalBalance : 0;
+  return LEDGER.map(function (t) {
+    b = Math.round((b + t.amount) * 100) / 100;
+    return { date: t.date, dateLabel: fmtDate(t.date), name: t.name, desc: t.desc,
+             category: t.category, amount: t.amount, balance: b };
+  });
+}
+function mergedTransactions() { return ledgerRows().concat(DATA.transactions); }
+
+function dayHeader(iso) {
+  var to = DATA.period.to;
+  if (iso === to) return 'Today';
+  var y = new Date(new Date(to + 'T00:00:00').getTime() - 86400000).toISOString().slice(0, 10);
+  if (iso === y) return 'Yesterday';
+  return fmtDate(iso);
+}
+
 /* Offline fallback — only used if the cloud endpoint is unreachable. */
 function localFallback() {
   var today = new Date(), tx = [], bal = 24150.80;
@@ -68,7 +122,7 @@ function inFilter(t) {
 
 function txRow(t) {
   return '<div class="row">' +
-    '<div class="ico">' + iconFor(t.category) + '</div>' +
+    avatar(t) +
     '<div class="nm"><b>' + t.name + '</b><span>' + t.desc + ' · ' + t.category + '</span></div>' +
     '<div class="amt ' + (t.amount >= 0 ? 'pos' : 'neg') + '">' + money(t.amount) +
     '<small>bal ' + t.balance.toFixed(2) + '</small></div></div>';
@@ -76,12 +130,13 @@ function txRow(t) {
 
 /* ---- HOME ---- */
 function renderHome() {
-  el('balance').textContent = fmtMoney(DATA.totalBalance);
+  el('balance').textContent = fmtMoney(derivedBalance());
   el('period').textContent = DATA.period.label;
   el('generated').textContent = DATA.generatedOnLabel;
   el('badge').textContent = DATA._offline ? 'offline' : 'cloud';
-  el('pockUsd').textContent = fmtMoney(DATA.totalBalance);
-  el('recentList').innerHTML = DATA.transactions.slice(0, 5).map(txRow).join('');
+  el('pockUsd').textContent = fmtMoney(derivedBalance());
+  el('pockEur').textContent = '€' + ledgerEur().toFixed(2);
+  el('recentList').innerHTML = mergedTransactions().slice(0, 5).map(txRow).join('');
 }
 
 /* ---- STATEMENT ---- */
@@ -93,14 +148,14 @@ function renderStatement() {
   el('printMeta').textContent =
     DATA.generatedOnLabel + '  •  ' + DATA.period.label + '  •  © ' + DATA.year + ' Revolut Bank UAB';
 
-  var list = DATA.transactions.filter(inFilter);
+  var list = mergedTransactions().filter(inFilter);
   if (!list.length) {
     el('list').innerHTML = '<div class="err">No transactions in this period.</div>';
   } else {
     var html = '', last = '';
     list.forEach(function (t) {
       if (t.dateLabel !== last) {
-        html += '<div class="sec" style="margin:10px 0 4px">' + t.dateLabel + '</div>';
+        html += '<div class="sec" style="margin:10px 0 4px">' + dayHeader(t.date) + '</div>';
         last = t.dateLabel;
       }
       html += txRow(t);
@@ -114,7 +169,7 @@ function renderAnalytics() {
   el('anLabel').textContent = 'Current Month · ' + DATA.currentMonth;
   var month = DATA.period.to.slice(0, 7);
   var sums = {}, total = 0;
-  DATA.transactions.forEach(function (t) {
+  mergedTransactions().forEach(function (t) {
     if (t.date.slice(0, 7) !== month || t.amount >= 0) return;
     var spent = -t.amount;
     sums[t.category] = (sums[t.category] || 0) + spent;
@@ -191,8 +246,135 @@ el('pdfBtn').addEventListener('click', function () {
   setTimeout(function () { window.print(); }, 60);  // iOS Safari: Print -> pinch -> Save as PDF
 });
 
-el('qaAdd').addEventListener('click', function () { toast('Add money — demo action'); });
-el('qaExch').addEventListener('click', function () { toast('Exchange — demo action'); });
+/* ---- transfer sheets: fake transfers with realistic processing ---- */
+var ovl = el('ovl'), sheet = el('sheet');
+function openSheet(html) { sheet.innerHTML = '<div class="handle"></div>' + html; ovl.hidden = false; }
+function closeSheet() { ovl.hidden = true; sheet.innerHTML = ''; }
+ovl.addEventListener('click', function (e) { if (e.target === ovl) closeSheet(); });
+
+function parseAmt(v) {
+  var a = parseFloat(String(v).replace(',', '.'));
+  return (a > 0 && isFinite(a)) ? Math.round(a * 100) / 100 : 0;
+}
+
+function runSteps(steps, done) {
+  var i = 0;
+  function next() {
+    if (i >= steps.length) { done(); return; }
+    el('stepTx').textContent = steps[i][0];
+    var delay = steps[i][1];
+    i++;
+    setTimeout(next, delay);
+  }
+  next();
+}
+function processingHtml(note) {
+  return '<div class="spin"></div><div class="step" id="stepTx">…</div>' +
+    '<div class="sub2">' + note + ' · do not close the app</div>';
+}
+function successHtml(title, line) {
+  return '<div class="okwrap"><div class="ok">✓</div><div class="step">' + title + '</div>' +
+    '<div class="sub2">' + line + '</div></div>' +
+    '<button class="pill" id="okBtn">Done</button>';
+}
+function showSuccess(title, line) {
+  openSheet(successHtml(title, line));
+  el('okBtn').addEventListener('click', closeSheet);
+}
+function amountForm(title, extraRows, btnLabel) {
+  openSheet('<div class="stitle">' + title + '</div>' +
+    '<input id="fAmt" class="amtIn" inputmode="decimal" value="100.00">' + extraRows +
+    '<div class="danger" id="fErr" hidden></div>' +
+    '<button class="pill" id="fGo">' + btnLabel + '</button>');
+}
+function formError(msg) {
+  var e = el('fErr');
+  e.textContent = msg;
+  e.hidden = false;
+}
+
+/* Add money: card -> USD Account */
+function addForm() {
+  amountForm('Add money',
+    '<div class="frow"><span>From</span><b>Card 416598******2390</b></div>' +
+    '<div class="frow"><span>To</span><b>USD Account</b></div>' +
+    '<div class="frow"><span>Speed</span><b>Instant</b></div>',
+    'Add money');
+  el('fGo').addEventListener('click', function () {
+    var a = parseAmt(el('fAmt').value);
+    if (!a) { formError('Enter a valid amount above 0.'); return; }
+    openSheet(processingHtml('Adding money'));
+    runSteps([
+      ['Contacting your bank', 900],
+      ['Authorizing payment', 1300],
+      ['Crediting USD Account', 1000]
+    ], function () {
+      LEDGER.push({ date: todayIso(), name: 'Top-up',
+        desc: 'Card: 416598******2390 · Instant', category: 'Top-up', amount: a });
+      saveLedger(); render();
+      showSuccess('Money added', fmtMoney(a) + ' added to USD Account');
+    });
+  });
+}
+
+/* Send: P2P transfer from USD Account */
+function sendForm() {
+  amountForm('Send money',
+    '<input id="fTo" class="toIn" placeholder="Name, @Revtag, phone" value="Anna Kovalenko">' +
+    '<div class="frow"><span>From</span><b>USD Account</b></div>' +
+    '<div class="frow"><span>Speed</span><b>Instant · no fee</b></div>',
+    'Send');
+  el('fGo').addEventListener('click', function () {
+    var a = parseAmt(el('fAmt').value);
+    var to = (el('fTo').value || '').trim();
+    if (!a) { formError('Enter a valid amount above 0.'); return; }
+    if (!to) { formError('Enter the recipient name or @Revtag.'); return; }
+    if (a > derivedBalance()) { formError('Insufficient funds in USD Account.'); return; }
+    openSheet(processingHtml('Sending to ' + to));
+    runSteps([
+      ['Checking @Revtag', 800],
+      ['Preparing transfer', 1000],
+      ['Sending money', 1200]
+    ], function () {
+      LEDGER.push({ date: todayIso(), name: to,
+        desc: 'Transfer · Sent with Revolut', category: 'Transfers', amount: -a });
+      saveLedger(); render();
+      showSuccess('Money sent', fmtMoney(a) + ' sent to ' + to);
+    });
+  });
+}
+
+/* Exchange: USD Account -> EUR Vault at $1.00 = EUR 0.92 */
+function exForm() {
+  var R = 0.92;
+  amountForm('Exchange',
+    '<div class="frow"><span>From</span><b>USD Account</b></div>' +
+    '<div class="frow"><span>To</span><b>EUR Vault</b></div>' +
+    '<div class="frow"><span>Rate</span><b>$1.00 = €' + R.toFixed(2) + '</b></div>' +
+    '<div class="frow"><span>Fee</span><b>None</b></div>',
+    'Exchange');
+  el('fGo').addEventListener('click', function () {
+    var a = parseAmt(el('fAmt').value);
+    if (!a) { formError('Enter a valid amount above 0.'); return; }
+    if (a > derivedBalance()) { formError('Insufficient funds in USD Account.'); return; }
+    openSheet(processingHtml('Exchanging USD → EUR'));
+    runSteps([
+      ['Getting the best quote', 800],
+      ['Locking the rate', 900],
+      ['Exchanging USD → EUR', 1100]
+    ], function () {
+      var eur = Math.round(a * R * 100) / 100;
+      LEDGER.push({ date: todayIso(), name: 'Exchange',
+        desc: 'USD → EUR · $1.00 = €' + R.toFixed(2), category: 'Transfers', amount: -a, eur: eur });
+      saveLedger(); render();
+      showSuccess('Exchange complete', fmtMoney(a) + ' → €' + eur.toFixed(2) + ' in EUR Vault');
+    });
+  });
+}
+
+el('qaAdd').addEventListener('click', addForm);
+el('qaSend').addEventListener('click', sendForm);
+el('qaExch').addEventListener('click', exForm);
 
 function usable(d) {
   return d && d.period && typeof d.totalBalance === 'number' &&
