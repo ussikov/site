@@ -819,6 +819,16 @@ el('lockRow').addEventListener('click', function () { show('more'); lockApp(); }
 
 startLogin();
 
+/* Show the running version (taken from the script tag ?v=...) on the More tab. */
+var APP_VERSION = 'dev';
+try {
+  var s = document.querySelector('script[src*="app.js"]');
+  var vm = s && s.src ? s.src.match(/v=([^&]+)/) : null;
+  if (vm) APP_VERSION = decodeURIComponent(vm[1]);
+} catch (e) {}
+var verEl = el('appVer');
+if (verEl) verEl.textContent = APP_VERSION;
+
 // Service workers need HTTPS (or localhost); skip noisy failures on plain LAN HTTP.
 var secure = location.protocol === 'https:' || location.hostname === 'localhost' ||
              location.hostname === '127.0.0.1';
