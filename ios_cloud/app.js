@@ -432,6 +432,7 @@ function updateHeader() {
 }
 function showVerify(u) {
   CUR = u;
+  el('login').hidden = false;
   el('loginAva').textContent = initialsOf(u.name);
   el('loginName').textContent = u.name;
   el('nameForm').hidden = true;
@@ -454,6 +455,7 @@ var PRESET_CODE = (function () {
 function showSignup() {
   CUR = null;
   pinMode = 'signup';
+  el('login').hidden = false;
   el('loginAva').textContent = '＋';
   el('loginName').textContent = 'New user';
   setSub('Create your profile');
@@ -470,6 +472,7 @@ function showSignup() {
 }
 function showUserList() {
   pinMode = 'pick';
+  el('login').hidden = false;
   el('loginAva').textContent = '👤';
   el('loginName').textContent = 'Choose profile';
   setSub('Saved users on this device');
@@ -559,6 +562,7 @@ function checkPin() {
 }
 function accessRevoked() {
   pinMode = 'revoked';
+  el('login').hidden = false;
   el('dots').hidden = true;
   el('pad').hidden = true;
   el('nameForm').hidden = true;
@@ -595,6 +599,7 @@ function serverCheck() {
 var MIGRATING = false;
 function showCodeEntry() {
   MIGRATING = true;
+  el('login').hidden = false;
   el('loginAva').textContent = initialsOf(CUR.name);
   el('loginName').textContent = CUR.name;
   setSub('Enter your access code to load the statement');
