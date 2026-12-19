@@ -252,9 +252,58 @@ el('chips').addEventListener('click', function (e) {
   renderStatement();
 });
 
-el('pdfBtn').addEventListener('click', function () {
-  show('statement');
-  setTimeout(function () { window.print(); }, 60);  // iOS Safari: Print -> pinch -> Save as PDF
+/* ---- PDF statement document (replicates the APK StatementScreen PDF) ---- */
+function pdfTotals() {
+  var tx = mergedTransactions();
+  var fin = 0, fout = 0;
+  tx.forEach(function (t) { if (t.amount >= 0) fin += t.amount; else fout += -t.amount; });
+  fin = Math.round(fin * 100) / 100;
+  fout = Math.round(fout * 100) / 100;
+  var closing = derivedBalance();
+  var opening = Math.round((closing - (fin - fout)) * 100) / 100;
+  return { fin: fin, fout: fout, opening: opening, closing: closing };
+}
+function buildPdf() {
+  var t = pdfTotals();
+  var rowsHtml = mergedTransactions().map(function (t) {
+    return '<tr><td>' + esc(t.dateLabel) + '</td>' +
+      '<td><b>' + esc(t.name) + '</b><br><span style="color:#555">' + esc(t.desc) + '</span></td>' +
+      '<td class="num ' + (t.amount >= 0 ? 'pos' : 'neg') + '">' + money(t.amount) + '</td>' +
+      '<td class="num">' + t.balance.toFixed(2) + '</td></tr>';
+  }).join('');
+  el('pdfDoc').innerHTML =
+    '<h1>Revolut</h1>' +
+    '<h2>' + esc((CUR && CUR.name ? CUR.name : 'Account Holder').toUpperCase()) + '</h2>' +
+    '<div class="paddr">Apt 23, Floor 4, 112 Mircea cel Batran Street\n900663\nConstanta\nRomania</div>' +
+    '<h2 style="margin-top:24px">USD Statement</h2>' +
+    '<div class="meta">' + esc(DATA.generatedOnLabel) + '</div>' +
+    '<div class="meta">Revolut Bank UAB</div>' +
+    '<div class="meta">IBAN&nbsp; LT24 3250 0134 3427 4306</div>' +
+    '<div class="meta">BIC&nbsp; REVOLT21</div>' +
+    '<h2 style="margin-top:24px">Balance summary</h2>' +
+    '<table><tr><th>Product</th><th class="num">Opening balance</th><th class="num">Money out</th>' +
+    '<th class="num">Money in</th><th class="num">Closing balance</th></tr>' +
+    '<tr><td>Account (Current Account)</td><td class="num">' + fmtMoney(t.opening) +
+    '</td><td class="num">' + fmtMoney(t.fout) + '</td><td class="num">' + fmtMoney(t.fin) +
+    '</td><td class="num">' + fmtMoney(t.closing) + '</td></tr></table>' +
+    '<h2>Transactions</h2>' +
+    '<table><tr><th>Date</th><th>Description</th><th class="num">Amount</th><th class="num">Balance</th></tr>' +
+    rowsHtml + '</table>' +
+    '<div class="foot">The balance on your statement might differ from the balance shown in your app ' +
+    'because it may not reflect recent transactions.<br>© ' + DATA.year +
+    ' Revolut Bank UAB · ' + esc(DATA.period.label) + '</div>';
+}
+function openPdf() {
+  buildPdf();
+  el('pdfwrap').hidden = false;
+  window.scrollTo(0, 0);
+}
+el('pdfBtn').addEventListener('click', openPdf);
+el('pdfRow').addEventListener('click', openPdf);
+el('pdfBack').addEventListener('click', function () { el('pdfwrap').hidden = true; });
+el('pdfSave').addEventListener('click', function () {
+  // iOS Safari: print sheet -> pinch out on the preview -> "Save as PDF"
+  window.print();
 });
 
 /* ---- transfer sheets: fake transfers with realistic processing ---- */
@@ -328,29 +377,79 @@ function addForm() {
   });
 }
 
-/* Send: P2P transfer from USD Account */
+/* ---- contacts book for transfers (like Revolut) ---- */
+var CONTACTS = [
+  { name: 'Anna Kovalenko', tag: '@anna_ko',    phone: '+370 614 22 418' },
+  { name: 'Dmitry Sokolov', tag: '@dsokolov',   phone: '+371 2550 8143' },
+  { name: 'Elena Petrova',  tag: '@elena_p',    phone: '+380 67 512 0034' },
+  { name: 'Ivan Smirnov',   tag: '@ivan_sm',    phone: '+44 7700 900123' },
+  { name: 'Maria Lopez',    tag: '@maria_lz',   phone: '+34 612 345 678' },
+  { name: 'Olga Novak',     tag: '@olga_novak', phone: '+420 601 234 567' },
+  { name: 'Pavel Orlov',    tag: '@pavel_or',   phone: '+7 916 123 45 67' },
+  { name: 'Sofia Ricci',    tag: '@sofia_ricci',phone: '+39 320 555 0199' },
+  { name: 'Tomas Vagner',   tag: '@tomas_v',    phone: '+420 733 112 233' },
+  { name: 'Viktor Chen',    tag: '@viktor_c',   phone: '+65 8123 4567' }
+];
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function contactRow(c) {
+  return '<div class="row cpick" data-tag="' + esc(c.tag) + '">' + avatar(c) +
+    '<div class="nm" style="text-align:left"><b>' + esc(c.name) + '</b><span>' +
+    esc(c.tag) + ' · ' + esc(c.phone) + '</span></div>' +
+    '<div class="chev">›</div></div>';
+}
+
+/* Send: pick recipient from the contacts book, then amount, then processing */
 function sendForm() {
-  amountForm('Send money',
-    '<input id="fTo" class="toIn" placeholder="Name, @Revtag, phone" value="Anna Kovalenko">' +
+  openSheet('<div class="stitle">Send money</div>' +
+    '<input id="cSearch" class="toIn" placeholder="Search by name or @Revtag">' +
+    '<div class="clist" id="cList">' + CONTACTS.map(contactRow).join('') + '</div>');
+  el('cSearch').addEventListener('input', function () {
+    var q = this.value.trim().toLowerCase();
+    var list = CONTACTS.filter(function (c) {
+      return !q || c.name.toLowerCase().indexOf(q) !== -1 || c.tag.toLowerCase().indexOf(q) !== -1;
+    });
+    el('cList').innerHTML = list.length ? list.map(contactRow).join('') :
+      '<div class="err">No contacts found.</div>';
+  });
+  el('cList').addEventListener('click', function (e) {
+    var r = e.target.closest('.cpick');
+    if (!r) return;
+    var tag = r.dataset.tag;
+    var c = CONTACTS.filter(function (x) { return x.tag === tag; })[0];
+    if (c) openSendAmount(c);
+  });
+}
+function openSendAmount(c) {
+  openSheet(
+    '<div class="stitle">Send money</div>' +
+    '<div class="toChip">' + avatar(c) +
+    '<div class="nm" style="text-align:left"><b>' + esc(c.name) + '</b><span>' +
+    esc(c.tag) + ' · ' + esc(c.phone) + '</span></div></div>' +
+    '<input id="fAmt" class="amtBig" inputmode="decimal" value="100.00">' +
     '<div class="frow"><span>From</span><b>USD Account</b></div>' +
-    '<div class="frow"><span>Speed</span><b>Instant · no fee</b></div>',
-    'Send');
+    '<div class="frow"><span>Speed</span><b>Instant · no fee</b></div>' +
+    '<div class="danger" id="fErr" hidden></div>' +
+    '<button class="pill" id="fGo">Send $100.00</button>');
+  el('fAmt').addEventListener('input', function () {
+    var a = parseAmt(this.value);
+    el('fGo').textContent = 'Send ' + fmtMoney(a || 0);
+  });
   el('fGo').addEventListener('click', function () {
     var a = parseAmt(el('fAmt').value);
-    var to = (el('fTo').value || '').trim();
     if (!a) { formError('Enter a valid amount above 0.'); return; }
-    if (!to) { formError('Enter the recipient name or @Revtag.'); return; }
     if (a > derivedBalance()) { formError('Insufficient funds in USD Account.'); return; }
-    openSheet(processingHtml('Sending to ' + to));
+    openSheet(processingHtml('Sending to ' + c.name));
     runSteps([
-      ['Checking @Revtag', 800],
+      ['Checking ' + c.tag, 800],
       ['Preparing transfer', 1000],
       ['Sending money', 1200]
     ], function () {
-      LEDGER.push({ date: todayIso(), name: to,
-        desc: 'Transfer · Sent with Revolut', category: 'Transfers', amount: -a });
+      LEDGER.push({ date: todayIso(), name: c.name,
+        desc: 'Transfer · Sent with Revolut · ' + c.tag, category: 'Transfers', amount: -a });
       saveLedger(); render();
-      showSuccess('Money sent', fmtMoney(a) + ' sent to ' + to);
+      showSuccess('Money sent', fmtMoney(a) + ' sent to ' + c.name + ' (' + c.tag + ')');
     });
   });
 }

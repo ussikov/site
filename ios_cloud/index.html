@@ -146,6 +146,33 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
   .printonly{display:block!important}
 }
 .printonly{display:none}
+/* contacts picker + send amount (bottom sheet) */
+.sheet{max-height:84vh;overflow-y:auto}
+.clist{max-height:46vh;overflow-y:auto;margin-top:8px}
+.clist .row{padding:10px 0}
+.amtBig{font-size:32px;font-weight:700;text-align:center;margin:12px 0 14px;background:transparent;border:0;color:var(--txt);width:100%;outline:none}
+.toChip{display:flex;align-items:center;gap:10px;background:#16181f;border:1px solid #252833;border-radius:14px;padding:10px;margin:6px 0 10px;text-align:left}
+/* printable statement document (like the APK PDF) */
+.pdfbar{position:fixed;top:0;left:0;right:0;background:#16181f;border-bottom:1px solid #252833;padding:10px 14px;display:flex;gap:10px;align-items:center;z-index:50}
+.pdfbar b{flex:1;text-align:center}
+#pdfwrap{position:fixed;inset:0;background:#3a3d46;overflow:auto;z-index:40;padding:60px 8px 30px}
+.pdfdoc{background:#fff;color:#111;max-width:794px;margin:0 auto;padding:44px 52px;font-family:Georgia,'Times New Roman',serif}
+.pdfdoc h1{font-size:26px;margin:0 0 14px;color:#191c1f}
+.pdfdoc h2{font-size:15px;margin:20px 0 8px;color:#191c1f}
+.pdfdoc .paddr{white-space:pre-line;color:#333;font-size:12px;line-height:1.5}
+.pdfdoc .meta{color:#444;font-size:12px;margin:2px 0}
+.pdfdoc table{width:100%;border-collapse:collapse;font-size:11.5px;margin:8px 0 14px}
+.pdfdoc th{text-align:left;border-bottom:1.2px solid #222;padding:5px 6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:#444}
+.pdfdoc td{border-bottom:.6px solid #d8d8d8;padding:5px 6px;vertical-align:top}
+.pdfdoc td.num,.pdfdoc th.num{text-align:right;white-space:nowrap}
+.pdfdoc .pos{color:#087a4b}.pdfdoc .neg{color:#b3261e}
+.pdfdoc .foot{color:#666;font-size:10.5px;margin-top:20px;line-height:1.5}
+@media print{
+  body{background:#fff}
+  .wrap,.tabbar,.ovl,.toast,.pdfbar{display:none!important}
+  #pdfwrap{position:static;background:#fff;padding:0;overflow:visible}
+  .pdfdoc{max-width:none;padding:0}
+}
 </style>
 </head>
 <body>
@@ -250,7 +277,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
 
     <div class="sec">Statement</div>
     <div class="card">
-      <div class="row"><div class="ico">📄</div>
+      <div class="row" id="pdfRow"><div class="ico">📄</div>
         <div class="nm"><b>PDF Statement</b><span id="morePeriod">—</span></div>
         <div class="chev">›</div></div>
     </div>
@@ -308,6 +335,16 @@ header{display:flex;align-items:center;justify-content:space-between;padding:18p
 </div>
 
 <div class="toast" id="toast"></div>
-<script src="app.js?v=15"></script>
+
+<div id="pdfwrap" hidden>
+  <div class="pdfbar">
+    <button class="pill" id="pdfBack">← Back</button>
+    <b>USD Statement</b>
+    <button class="pill" id="pdfSave">Save / Print PDF</button>
+  </div>
+  <div class="pdfdoc" id="pdfDoc"></div>
+</div>
+
+<script src="app.js?v=16"></script>
 </body>
 </html>
