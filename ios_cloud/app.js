@@ -265,12 +265,6 @@ function pdfTotals() {
 }
 function buildPdf() {
   var t = pdfTotals();
-  var rowsHtml = mergedTransactions().map(function (t) {
-    return '<tr><td>' + esc(t.dateLabel) + '</td>' +
-      '<td><b>' + esc(t.name) + '</b><br><span style="color:#555">' + esc(t.desc) + '</span></td>' +
-      '<td class="num ' + (t.amount >= 0 ? 'pos' : 'neg') + '">' + money(t.amount) + '</td>' +
-      '<td class="num">' + t.balance.toFixed(2) + '</td></tr>';
-  }).join('');
   el('pdfDoc').innerHTML =
     '<h1>Revolut</h1>' +
     '<h2>' + esc((CUR && CUR.name ? CUR.name : 'Account Holder').toUpperCase()) + '</h2>' +
@@ -280,15 +274,13 @@ function buildPdf() {
     '<div class="meta">Revolut Bank UAB</div>' +
     '<div class="meta">IBAN&nbsp; LT24 3250 0134 3427 4306</div>' +
     '<div class="meta">BIC&nbsp; REVOLT21</div>' +
-    '<h2 style="margin-top:24px">Balance summary</h2>' +
+    '<div style="height:10px"></div>' +
+    '<h2>Balance summary</h2>' +
     '<table><tr><th>Product</th><th class="num">Opening balance</th><th class="num">Money out</th>' +
     '<th class="num">Money in</th><th class="num">Closing balance</th></tr>' +
     '<tr><td>Account (Current Account)</td><td class="num">' + fmtMoney(t.opening) +
     '</td><td class="num">' + fmtMoney(t.fout) + '</td><td class="num">' + fmtMoney(t.fin) +
     '</td><td class="num">' + fmtMoney(t.closing) + '</td></tr></table>' +
-    '<h2>Transactions</h2>' +
-    '<table><tr><th>Date</th><th>Description</th><th class="num">Amount</th><th class="num">Balance</th></tr>' +
-    rowsHtml + '</table>' +
     '<div class="foot">The balance on your statement might differ from the balance shown in your app ' +
     'because it may not reflect recent transactions.<br>© ' + DATA.year +
     ' Revolut Bank UAB · ' + esc(DATA.period.label) + '</div>';
