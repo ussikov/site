@@ -1,6 +1,6 @@
 /* Offline shell. Statement data is always network-first so the period
    never goes stale when the device is online. Bump CACHE on each release. */
-var CACHE = 'revo-statement-v9';
+var CACHE = 'revo-statement-v10';
 var DATA_URL = './data.json';
 var SHELL = [
   './', './index.html', './app.js', './manifest.json', './icon.svg',

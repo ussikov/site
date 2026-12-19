@@ -737,6 +737,14 @@ var secure = location.protocol === 'https:' || location.hostname === 'localhost'
 if (secure && 'serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('sw.js').catch(function () {});
+    // When a new service worker takes over (we ship skipWaiting+claim),
+    // reload once so the page immediately runs the fresh app version.
+    var swReloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (swReloading) return;
+      swReloading = true;
+      location.reload();
+    });
   });
 }
 

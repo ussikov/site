@@ -110,6 +110,7 @@ async function activate(h, device, name) {
   act.device = device;
   act.at = new Date().toISOString();
   act.name = String(name || '').slice(0, 80);
+  act.label = code.label || '';
   saveDb(db);
   return { status: 200, body: { ok: true, label: code.label, reused: !!act.reused, token: act.token } };
 }
@@ -236,11 +237,26 @@ const server = http.createServer((req, res) => {
         saveDb(db);
         return send(res, 200, { ok: true });
       }
+      if (b.action === 'reset') {
+        // Unbind a code from its device (e.g. the client cleared site data
+        // and now gets "already activated on another device"). The code
+        // itself stays valid and can be activated again.
+        if (!/^[0-9a-f]{64}$/.test(String(b.h || ''))) return send(res, 400, { error: 'bad code hash' });
+        const had = !!db.activated[b.h];
+        delete db.activated[b.h];
+        saveDb(db);
+        return send(res, 200, { ok: true, reset: had });
+      }
       if (b.action === 'list') {
+        const clients = Object.keys(db.activated).map(function (k) {
+          const a = db.activated[k];
+          return { name: a.name || '', at: a.at || '', device: String(a.device || '').slice(0, 12), label: a.label || '' };
+        }).sort(function (x, y) { return (x.at < y.at ? -1 : 1); });
         return send(res, 200, {
           activated: Object.keys(db.activated).length,
           revoked: db.revoked.length,
-          extra: db.extra.length
+          extra: db.extra.length,
+          clients: clients
         });
       }
       send(res, 400, { error: 'unknown action' });
