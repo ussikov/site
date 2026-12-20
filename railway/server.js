@@ -190,17 +190,34 @@ const server = http.createServer((req, res) => {
     '/icon-512.png': ['icon-512.png', 'image/png', 'public, max-age=604800'],
     '/icon-maskable-512.png': ['icon-maskable-512.png', 'image/png', 'public, max-age=604800']
   };
-  if (req.method === 'GET' && STATIC_FILES[p]) {
-    const f = STATIC_FILES[p];
-    try {
-      const body = fs.readFileSync(path.join(STATIC_ROOT, f[0]));
-      res.writeHead(200, {
-        'Content-Type': f[1],
-        'Cache-Control': f[2],
-        'Access-Control-Allow-Origin': '*'
-      });
-      return res.end(body);
-    } catch (e) { /* file missing on this deploy → fall through to 404 */ }
+  /* "/launch/" is the clean-path copy that build_deploy.py publishes on Pages.
+     There is no separate directory here: /launch/<asset> maps to the same root
+     asset. app.js skips service-worker registration on that path (onLaunchPath),
+     so a client stuck on a stale SW still gets a guaranteed-fresh app. */
+  function staticEntry(pathname) {
+    if (STATIC_FILES[pathname]) return STATIC_FILES[pathname];
+    if (pathname !== '/launch' && pathname !== '/launch/' &&
+        pathname.indexOf('/launch/') !== 0) return null;
+    const rel = (pathname === '/launch' || pathname === '/launch/')
+      ? 'index.html' : pathname.slice('/launch/'.length);
+    if (!rel || rel.charAt(0) === '/' || rel.indexOf('..') !== -1 ||
+        rel.indexOf('\\') !== -1) return null;
+    return STATIC_FILES['/' + rel] || null;
+  }
+
+  if (req.method === 'GET') {
+    const f = staticEntry(p);
+    if (f) {
+      try {
+        const body = fs.readFileSync(path.join(STATIC_ROOT, f[0]));
+        res.writeHead(200, {
+          'Content-Type': f[1],
+          'Cache-Control': f[2],
+          'Access-Control-Allow-Origin': '*'
+        });
+        return res.end(body);
+      } catch (e) { /* file missing on this deploy → fall through to 404 */ }
+    }
   }
 
   if (p === '/api/health') {
