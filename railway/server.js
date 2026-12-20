@@ -205,17 +205,21 @@ const server = http.createServer((req, res) => {
     return STATIC_FILES['/' + rel] || null;
   }
 
-  if (req.method === 'GET') {
+  if (req.method === 'GET' || req.method === 'HEAD') {
     const f = staticEntry(p);
     if (f) {
       try {
         const body = fs.readFileSync(path.join(STATIC_ROOT, f[0]));
-        res.writeHead(200, {
+        const headers = {
           'Content-Type': f[1],
           'Cache-Control': f[2],
           'Access-Control-Allow-Origin': '*'
-        });
-        return res.end(body);
+        };
+        // HEAD must answer exactly like GET, but without a body. Uptime checks
+        // and link validators use it, so a 404 here looked like a broken site.
+        if (req.method === 'HEAD') headers['Content-Length'] = body.length;
+        res.writeHead(200, headers);
+        return res.end(req.method === 'HEAD' ? undefined : body);
       } catch (e) { /* file missing on this deploy → fall through to 404 */ }
     }
   }
