@@ -1,6 +1,7 @@
 """Generate raster PWA icons from the existing icon.svg design (stdlib only).
 
-The SVG shows a dark tile, an accent ring, a white cross and an accent centre.
+The SVG shows a black tile with a white Revolut-style letter R: a rounded
+vertical stem, a half-annulus bowl on its right and a diagonal leg.
 iOS Safari does not use SVG for apple-touch-icon, and Android install prompts
 need PNG entries in the manifest, so equivalent PNGs are rendered here.
 """
@@ -9,9 +10,15 @@ import struct
 import zlib
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-BG = (11, 12, 16)
-RING = (123, 140, 255)
-FG = (242, 243, 247)
+BG = (0, 0, 0)
+FG = (255, 255, 255)
+
+# Geometry of the 180x180 SVG, mirrored below in icon.svg.
+STEM_R = 11.5
+BOWL_CX, BOWL_CY = 78.0, 67.5
+BOWL_RO = 34.5
+LEG = (80.0, 95.0, 119.0, 123.5)
+MASKABLE_SCALE = 0.88
 SIZES = [
     ('icon-180.png', 180, False),
     ('icon-192.png', 192, False),
@@ -20,32 +27,35 @@ SIZES = [
 ]
 
 
-def sample(px, py, size, maskable):
-    """Colour at a sub-pixel position, in the geometry of the 180px SVG."""
-    u = size / 180.0
-    cx = cy = size / 2.0
-    dx, dy = px - cx, py - cy
-    dist = (dx * dx + dy * dy) ** 0.5
-    radius = size * (0.30 if maskable else 62 / 180.0)
-    band = 4.5 * u
+def seg_dist(px, py, ax, ay, bx, by):
+    """Distance from a point to a segment (capsule test for strokes)."""
+    abx, aby = bx - ax, by - ay
+    t = ((px - ax) * abx + (py - ay) * aby) / (abx * abx + aby * aby)
+    t = max(0.0, min(1.0, t))
+    dx, dy = px - (ax + t * abx), py - (ay + t * aby)
+    return (dx * dx + dy * dy) ** 0.5
 
-    colour = BG
-    if abs(dist - radius) <= band:
-        colour = RING
-    cross_half = 4.5 * u
-    x0, x1 = 52 * u, 128 * u
-    y0, y1 = 54 * u, 126 * u
-    cross_x = x0 <= px <= x1 and abs(py - cy) <= cross_half
-    cross_y = y0 <= py <= y1 and abs(px - cx) <= cross_half
-    cap = ((px - x0) ** 2 + (py - cy) ** 2 <= cross_half ** 2 or
-           (px - x1) ** 2 + (py - cy) ** 2 <= cross_half ** 2 or
-           (px - cx) ** 2 + (py - y0) ** 2 <= cross_half ** 2 or
-           (px - cx) ** 2 + (py - y1) ** 2 <= cross_half ** 2)
-    if cross_x or cross_y or cap:
-        colour = FG
-    if dist <= 13 * u:
-        colour = RING
-    return colour
+
+def in_glyph(x, y):
+    """True if a point of the 180x180 design space is inside the white R."""
+    if seg_dist(x, y, 66.5, 45.0, 66.5, 135.0) <= STEM_R:
+        return True  # stem
+    if seg_dist(x, y, *LEG) <= STEM_R:
+        return True  # diagonal leg
+    dx, dy = x - BOWL_CX, y - BOWL_CY
+    d = (dx * dx + dy * dy) ** 0.5
+    if dx >= 0 and STEM_R <= d <= BOWL_RO:
+        return True  # bowl: right half of the annulus
+    return False
+
+
+def sample(px, py, size, maskable):
+    """Colour at a sub-pixel position, mapped into the 180px design space."""
+    u = size / 180.0
+    s = MASKABLE_SCALE if maskable else 1.0
+    x = 90.0 + (px - size / 2.0) / (u * s)
+    y = 90.0 + (py - size / 2.0) / (u * s)
+    return FG if in_glyph(x, y) else BG
 
 
 def png_bytes(size, maskable):
