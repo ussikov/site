@@ -98,16 +98,16 @@ function dayHeader(iso) {
 /* Offline fallback — only used if the cloud endpoint is unreachable. */
 function localFallback() {
   var today = new Date(), tx = [], bal = 24150.80;
-  var names = ['7-Eleven Pattaya Klang', 'Central Festival Pattaya', 'Big C Supercenter',
-    "Lotus's Pattaya Klang", 'Terminal 21 Asok', 'King Power Duty Free', 'Tops Food Hall',
-    'Makro Pattaya', 'ICONSIAM', 'Boots Thailand', 'Netflix', 'YouTube Premium',
-    'Google Play', 'Spotify Premium', 'ChatGPT Plus', 'Wise Transfer',
-    'PromptPay Transfer', 'SCB EASY Online Transfer', 'Grab Transport',
-    'De Tummour', 'JD CentralTH 24', 'Cin7 Ltd', 'Amazon Prime Video'];
-  var descs = ['Card: 416598******2390', 'Thai QR Payment · PromptPay',
-    'Apple Pay · Contactless', 'Subscription · billed monthly',
+  var names = ['Amazon', 'Apple Store', 'Google Store', 'eBay', 'IKEA Online',
+    'Uber', 'Starbucks', 'Netflix', 'YouTube Premium', 'Google Play',
+    'Google One', 'Spotify Premium', 'ChatGPT Plus', 'Apple Music',
+    'Wise Transfer', 'PayPal Transfer', 'Payoneer Transfer',
+    'SWIFT Wire Transfer', 'Revolut Bank UAB', 'Cin7 Ltd',
+    'Amazon Prime Video', 'Steam Games'];
+  var descs = ['Card: 416598******2390', 'Apple Pay · Contactless',
+    'Online order · Reference: 01', 'Subscription · billed monthly',
     'Online transfer · Wise', 'SWIFT · Reference: 01',
-    'Revolut Rate $1.00 = 35.20 THB', 'Mobile banking · K Plus'];
+    'Contactless payment', 'online transfer · PayPal'];
   for (var i = 0; i < 84; i++) {
     var d = new Date(today.getTime() - i * 86400000);
     var incoming = i % 9 === 0;
