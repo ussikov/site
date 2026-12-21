@@ -265,9 +265,16 @@ function pdfTotals() {
 }
 function buildPdf() {
   var t = pdfTotals();
-  el('pdfDoc').innerHTML =
+  var holder = (CUR && CUR.name ? CUR.name : 'Account Holder').toUpperCase();
+  var foot = '<div class="foot">The balance on your statement might differ from the balance shown in your app ' +
+    'because it may not reflect recent transactions.<br>© ' + DATA.year +
+    ' Revolut Bank UAB · ' + esc(DATA.period.label) + '</div>';
+  var pages = [];
+
+  /* Page 1: exactly the APK StatementScreen PDF (identity + balance summary). */
+  pages.push('<div class="pdfpage">' +
     '<h1>Revolut</h1>' +
-    '<h2>' + esc((CUR && CUR.name ? CUR.name : 'Account Holder').toUpperCase()) + '</h2>' +
+    '<h2>' + esc(holder) + '</h2>' +
     '<div class="paddr">Apt 23, Floor 4, 112 Mircea cel Batran Street\n900663\nConstanta\nRomania</div>' +
     '<h2 style="margin-top:24px">USD Statement</h2>' +
     '<div class="meta">' + esc(DATA.generatedOnLabel) + '</div>' +
@@ -281,10 +288,35 @@ function buildPdf() {
     '<tr><td>Account (Current Account)</td><td class="num">' + fmtMoney(t.opening) +
     '</td><td class="num">' + fmtMoney(t.fout) + '</td><td class="num">' + fmtMoney(t.fin) +
     '</td><td class="num">' + fmtMoney(t.closing) + '</td></tr></table>' +
-    '<div class="foot">The balance on your statement might differ from the balance shown in your app ' +
-    'because it may not reflect recent transactions.<br>© ' + DATA.year +
-    ' Revolut Bank UAB · ' + esc(DATA.period.label) + '</div>';
+    foot + '</div>');
+
+  /* Pages 2..N: full transaction ledger (a real multi-page bank statement). */
+  var tx = mergedTransactions();
+  var ROWS = 28, chunks = [];
+  for (var i = 0; i < tx.length; i += ROWS) chunks.push(tx.slice(i, i + ROWS));
+  if (!chunks.length) chunks.push([]);
+  chunks.forEach(function (rows, idx) {
+    var body = '';
+    rows.forEach(function (r) {
+      body += '<tr><td>' + esc(r.dateLabel || fmtDate(r.date)) + '</td>' +
+        '<td><b>' + esc(r.name) + '</b><br><span class="txdesc">' + esc(r.desc || '') + '</span></td>' +
+        '<td class="num ' + (r.amount >= 0 ? 'pos' : 'neg') + '">' + money(r.amount) + '</td>' +
+        '<td class="num">' + fmtMoney(r.balance) + '</td></tr>';
+    });
+    pages.push('<div class="pdfpage">' +
+      '<div class="pdfhead"><h1>Revolut</h1>' +
+      '<div class="meta">USD Statement · ' + esc(DATA.generatedOnLabel) + ' · ' + esc(holder) + '</div></div>' +
+      '<h2>Statement Transactions <span class="pg">Page ' + (idx + 2) + ' of ' +
+        (chunks.length + 1) + '</span></h2>' +
+      '<table class="tx"><thead><tr><th>Date</th><th>Description</th>' +
+      '<th class="num">Amount</th><th class="num">Balance</th></tr></thead><tbody>' +
+      body + '</tbody></table>' +
+      (idx === chunks.length - 1 ? foot : '<div class="txfoot">Continued on next page…</div>') +
+      '</div>');
+  });
+  el('pdfDoc').innerHTML = pages.join('');
 }
+
 function openPdf() {
   buildPdf();
   el('pdfwrap').hidden = false;
