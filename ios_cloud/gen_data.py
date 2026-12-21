@@ -19,24 +19,83 @@ START_BALANCE = 24150.80
 SEED = 20261214
 
 MERCHANTS = [
-    ('Grab Transport', 'Transport'),
-    ('Central Beach', 'Shopping'),
-    ('7 11 Pattaya Klang', 'Groceries'),
-    ('Terminal 21 Shopping', 'Shopping'),
+    ('7-Eleven Pattaya Klang', 'Groceries'),
+    ('7-Eleven Sukhumvit Soi 11', 'Groceries'),
+    ('Central Festival Pattaya', 'Shopping'),
+    ('CentralWorld Bangkok', 'Shopping'),
+    ('Siam Paragon', 'Shopping'),
+    ('MBK Center', 'Shopping'),
+    ('Terminal 21 Asok', 'Shopping'),
+    ('Terminal 21 Pattaya', 'Shopping'),
+    ('ICONSIAM', 'Shopping'),
+    ('EmQuartier', 'Shopping'),
+    ('Central Chidlom', 'Shopping'),
+    ('Central Pattaya', 'Shopping'),
+    ('Jungceylon Phuket', 'Shopping'),
+    ('Maya Chiang Mai', 'Shopping'),
+    ('The Mall Bangkapi', 'Shopping'),
     ('King Power Duty Free', 'Shopping'),
-    ('De Tummour', 'Restaurants'),
+    ('King Power Rangnam', 'Shopping'),
+    ('Big C Supercenter Pattaya', 'Groceries'),
+    ("Lotus's Pattaya Klang", 'Groceries'),
+    ('Tops Food Hall CentralWorld', 'Groceries'),
+    ('Makro Pattaya', 'Groceries'),
+    ('Boots Thailand', 'Shopping'),
+    ('Watsons Pattaya', 'Shopping'),
+    ('Chatuchak Weekend Market', 'Shopping'),
+    ('Jim Thompson Thai Silk', 'Shopping'),
+    ('Shopee Thailand', 'Shopping'),
+    ('Lazada Thailand', 'Shopping'),
     ('JD CentralTH 24', 'Shopping'),
-    ('Netflix', 'Subscriptions'),
-    ('Cin7 Ltd', 'Transfers'),
-    ('Revolut Bank UAB', 'Top-up'),
+    ('Central Beach', 'Shopping'),
+    ('Grab Transport', 'Transport'),
+    ('GrabFood Thailand', 'Restaurants'),
+    ('Foodpanda Thailand', 'Restaurants'),
+    ('De Tummour', 'Restaurants'),
+    ('Central Food Hall', 'Restaurants'),
+    ('After You Dessert Cafe', 'Restaurants'),
 ]
-DESCRIPTIONS = [
-    'Revolut Rate $1.00 = 35.20 THB',
-    'Card: 416598******2390',
-    'Transfer from Cin7 Ltd',
-    'Reference: 01',
-    'To: Netflix.com, NL',
-    'Contactless payment',
+
+SUBSCRIPTIONS = [
+    ('Netflix', 15.49), ('YouTube Premium', 13.99), ('Google Play', 9.99),
+    ('Google One', 2.99), ('Google Workspace', 12.00), ('Spotify Premium', 10.99),
+    ('Apple iCloud+', 2.99), ('Disney+ Hotstar', 13.99),
+    ('Amazon Prime Video', 14.99), ('Max / HBO', 15.99),
+    ('ChatGPT Plus', 20.00), ('Microsoft 365', 9.99),
+    ('Adobe Creative Cloud', 22.99), ('Dropbox Plus', 11.99),
+    ('Zoom Pro', 15.99), ('Steam', 19.99), ('PlayStation Plus', 9.99),
+    ('Xbox Game Pass', 16.99), ('LinkedIn Premium', 29.99),
+    ('Notion Plus', 8.00), ('Canva Pro', 12.99),
+]
+
+TRANSFERS = [
+    'Wise Transfer', 'PayPal Transfer', 'Revolut Transfer',
+    'PromptPay Transfer', 'SCB EASY Online Transfer',
+    'Kasikorn K Plus Transfer', 'Bangkok Bank Bualuang',
+    'Remitly Transfer', 'Western Union Online', 'SWIFT Wire Transfer',
+    'Payoneer Transfer', 'Skrill Transfer', 'Cin7 Ltd',
+    'Agoda Booking', 'Airbnb Payout',
+]
+
+TOP_UPS = [
+    'Revolut Bank UAB', 'Wise Top-up', 'SCB Easy Cash-in',
+    'PromptPay Cash-in', 'Card 416598******2390',
+]
+
+SHOP_DESCS = [
+    'Card: 416598******2390', 'Thai QR Payment · PromptPay',
+    'Apple Pay · Contactless', 'Google Pay · Contactless',
+    'Revolut Rate $1.00 = 35.20 THB', 'Mobile banking · K Plus',
+    'Contactless payment', 'Reference: 01',
+]
+TRANSFER_DESCS = [
+    'online transfer · Wise', 'online transfer · SCB EASY',
+    'SWIFT · Reference: 01', 'PromptPay · Thai QR',
+    'Transfer from Cin7 Ltd', 'online transfer · PayPal',
+]
+DESCRIPTIONS = SHOP_DESCS + TRANSFER_DESCS + [
+    'Subscription · billed monthly', 'To: Netflix.com, NL',
+    'Transfer from Cin7 Ltd', 'Contactless payment',
 ]
 MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
           'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -53,24 +112,44 @@ def build_payload(today):
     tx = []
     d = start
     while d <= today:
-        # 0..2 operations per day, denser towards the end.
-        # Always at least one on today so the statement really ends today.
+        # 0..2 operations per day, denser towards the end. Always at least
+        # one on today so the statement really ends today.
         n = rng.randint(1, 2) if d == today else rng.randint(
             0, 2 if d > today - timedelta(days=60) else 1)
         for _ in range(n):
-            name, cat = rng.choice(MERCHANTS)
-            amount = round(rng.uniform(12, 140) + (3150.0 if cat == 'Transfers' else 0), 2)
-            incoming = cat in ('Top-up', 'Transfers')
-            signed = amount if incoming else -amount
-            balance += signed
+            roll = rng.random()
+            if roll < 0.56:                       # Thai shops / everyday spend
+                name, cat = rng.choice(MERCHANTS)
+                amount = round(rng.uniform(6, 180), 2)
+                desc = rng.choice(SHOP_DESCS)
+                signed = -amount
+            elif roll < 0.74:                    # online subscriptions
+                name, amount = rng.choice(SUBSCRIPTIONS)
+                cat = 'Subscriptions'
+                desc = 'Subscription · ' + name + ' · monthly'
+                signed = -amount
+            elif roll < 0.87:                    # online transfers (in / out)
+                name = rng.choice(TRANSFERS)
+                cat = 'Transfers'
+                incoming = rng.random() < 0.62
+                amount = round(rng.uniform(180, 3400), 2)
+                signed = amount if incoming else -amount
+                desc = ('Incoming ' if incoming else 'Outgoing ') + rng.choice(TRANSFER_DESCS)
+            else:                                 # top-ups / cash-in
+                name = rng.choice(TOP_UPS)
+                cat = 'Top-up'
+                amount = round(rng.uniform(40, 420), 2)
+                signed = amount
+                desc = 'Top-up · ' + rng.choice(['Revolut', 'Wise', 'SCB EASY', 'PromptPay'])
+            balance = round(balance + signed, 2)
             tx.append({
                 'date': d.isoformat(),
                 'dateLabel': fmt(d),
                 'name': name,
-                'desc': rng.choice(DESCRIPTIONS),
+                'desc': desc,
                 'category': cat,
                 'amount': signed,
-                'balance': round(balance, 2),
+                'balance': balance,
                 'currency': 'USD',
             })
         d += timedelta(days=1)
@@ -90,7 +169,7 @@ def build_payload(today):
         },
         'currentMonth': '%s %d' % (MONTHS[today.month - 1], today.year),
         'year': today.year,
-        'totalBalance': round(balance, 2),
+        'totalBalance': balance,
         'currency': 'USD',
         'transactions': tx,
         'count': len(tx),
