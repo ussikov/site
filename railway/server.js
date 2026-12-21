@@ -302,7 +302,7 @@ const server = http.createServer((req, res) => {
       if (b.action === 'list') {
         const clients = Object.keys(db.activated).map(function (k) {
           const a = db.activated[k];
-          return { name: a.name || '', at: a.at || '', device: String(a.device || '').slice(0, 12), label: a.label || '' };
+          return { name: a.name || '', at: a.at || '', device: String(a.device || '').slice(0, 12), label: a.label || '', h: k };
         }).sort(function (x, y) { return (x.at < y.at ? -1 : 1); });
         return send(res, 200, {
           activated: Object.keys(db.activated).length,
