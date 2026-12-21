@@ -116,8 +116,10 @@ def build_payload(today):
         # one on today so the statement really ends today.
         n = rng.randint(1, 2) if d == today else rng.randint(
             0, 2 if d > today - timedelta(days=60) else 1)
-        for _ in range(n):
-            roll = rng.random()
+        for j in range(n):
+            # Guarantee a real purchase on the last day of the statement:
+            # the closing date must not show incoming transfers / top-ups only.
+            roll = 0.30 if (d == today and j == 0) else rng.random()
             if roll < 0.56:                       # Thai shops / everyday spend
                 name, cat = rng.choice(MERCHANTS)
                 amount = round(rng.uniform(6, 180), 2)
