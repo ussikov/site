@@ -101,12 +101,10 @@ elx('fix').addEventListener('click', function(){
   step.then(function(){ alert('Готово. Теперь нажмите «Открыть приложение».'); })
       .catch(function(e){ alert('Ошибка: ' + e.message); });
 });
-var RAIL_APP = 'https://site-production-433fa7f3.up.railway.app/?fresh=';
-var ON_GITHUB = location.hostname.indexOf('github.io') !== -1;
 elx('go').addEventListener('click', function(){
-  location.href = ON_GITHUB ? (RAIL_APP + Date.now()) : ('launch/?fresh=' + Date.now());
+  location.href = 'launch/?fresh=' + Date.now();
 });
-elx('go').textContent = ON_GITHUB ? 'Открыть приложение (Railway, новый адрес)' : 'Открыть приложение (launch)';
+elx('go').textContent = 'Открыть приложение (свежая копия)';
 elx('goRoot').addEventListener('click', function(){ location.href = './?fresh=' + Date.now(); });
 </script>
 </body>

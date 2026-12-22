@@ -27,9 +27,8 @@
 <script>
 'use strict';
 var st = document.getElementById('st');
-var RAIL = 'https://site-production-433fa7f3.up.railway.app';
 var ON_GITHUB = location.hostname.indexOf('github.io') !== -1;
-function appUrl() { return ON_GITHUB ? (RAIL + '/?fresh=' + Date.now()) : ('./?fresh=' + Date.now()); }
+function appUrl() { return './?fresh=' + Date.now(); }
 function say(t) { st.textContent = t; }
 function goFresh() { location.replace(appUrl()); }
 

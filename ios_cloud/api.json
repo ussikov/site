@@ -1,4 +1,4 @@
 {
-  "base": "https://site-production-433fa7f3.up.railway.app",
-  "note": "activation API on Railway; one code = one device"
+  "base": "",
+  "note": "serverless mode: statement is served from data.json on Pages; access codes are checked locally"
 }
